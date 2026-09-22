@@ -167,7 +167,7 @@ def passo_treinamento_final(w: int, normalizar: bool, sufixo: str) -> dict:
 
 
 def _renomear_saidas(sufixo: str) -> None:
-    """Copia os arquivos padrão para versões com sufixo."""
+    """Move os arquivos padrão para versões com sufixo (evita duplicatas sem sufixo)."""
     import shutil
 
     mapa = {
@@ -178,8 +178,8 @@ def _renomear_saidas(sufixo: str) -> None:
     }
     for origem, destino in mapa.items():
         if origem.exists():
-            shutil.copy2(origem, destino)
-            logger.info("Copiado %s → %s", origem.name, destino.name)
+            shutil.move(str(origem), str(destino))
+            logger.info("Renomeado %s → %s", origem.name, destino.name)
 
 
 def _gerar_graficos_pos_treinamento(w: int, normalizar: bool, sufixo: str) -> None:

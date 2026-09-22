@@ -250,7 +250,15 @@ def avaliar_com_multiplas_seeds(
         )
         y_pred_test = model.predict(X_test, verbose=0)
 
-        metricas_teste = calcular_metricas(y_test, y_pred_test, nomes_gases=KATSER_GASES)
+        # Desnormaliza antes de calcular métricas → MAE/RMSE em escala original (ppm)
+        if scaler is not None:
+            y_true_orig = scaler.inverse_transform(y_test)
+            y_pred_orig = scaler.inverse_transform(y_pred_test)
+        else:
+            y_true_orig = y_test
+            y_pred_orig = y_pred_test
+
+        metricas_teste = calcular_metricas(y_true_orig, y_pred_orig, nomes_gases=KATSER_GASES)
         metricas_teste["seed"] = seed
         runs.append(metricas_teste)
 
@@ -259,7 +267,7 @@ def avaliar_com_multiplas_seeds(
             seed, metricas_teste["mae_agregado"], metricas_teste["rmse_agregado"],
         )
 
-        # Guarda melhor modelo (por val_loss)
+        # Guarda melhor modelo (por val_loss) e respectivo scaler
         val_loss_final = float(np.min(history.history["val_loss"]))
         if val_loss_final < melhor_val_loss:
             melhor_val_loss = val_loss_final
