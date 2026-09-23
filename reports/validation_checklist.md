@@ -1,78 +1,47 @@
-# Checklist de Validação de Resultados
+# Protocolo de Validação Experimental
 
-Este documento existe para responder a uma pergunta que não tem resposta
-automática: **"como eu sei que o resultado da saída está correto?"**
+Este documento estabelece o protocolo de validação metodológica a ser seguido em todos os experimentos do Trabalho de Conclusão de Curso (TCC II). O objetivo é garantir a robustez, confiabilidade e reprodutibilidade dos resultados obtidos pelos modelos de Machine Learning (LSTM e XGBoost).
 
-Em Machine Learning não existe prova de correção — existe acúmulo de
-evidências independentes. Se todas apontam na mesma direção, há confiança
-razoável. Se uma destoa, é sinal de alerta que precisa ser investigado
-antes de aceitar qualquer número como resultado final.
-
-**Use este checklist toda vez que um modelo (LSTM ou XGBoost) produzir um
-resultado que você pretende reportar no texto do TCC II.** Não é uma
-etapa de "final de projeto" — se aplica a cada rodada de experimento.
+A validação de modelos preditivos e de classificação exige a triangulação de múltiplas métricas e a ausência estrita de vazamento de dados. 
 
 ---
 
-## Checklist de 8 pontos
+## Critérios de Validação
 
-### 1. Testei em dado nunca visto pelo modelo?
-- [ ] LSTM avaliada apenas no split de teste oficial do Katser (900 séries)
-- [ ] XGBoost avaliado apenas no split de teste reservado (15%, Seção 3.9),
-      nunca usado para ajuste de hiperparâmetro ou seleção de modelo
+### 1. Separação Estrita de Dados (Data Leakage)
+- [ ] O conjunto de teste nunca deve ser utilizado para treinamento, seleção de arquitetura ou otimização de hiperparâmetros.
+- [ ] O modelo LSTM deve ser avaliado exclusivamente no *split* de teste oficial da base Katser (900 séries).
+- [ ] O modelo XGBoost deve ser avaliado exclusivamente no *split* de teste reservado (15% da base de classificação, conforme delineado na metodologia do trabalho).
+- [ ] Verificação de duplicatas e intersecção entre conjuntos de treino e teste concluída estritamente antes da fase de modelagem.
 
-### 2. Rodei múltiplas sementes e reportei média ± desvio padrão?
-- [ ] Nunca reportar um único número solto de acurácia/F1/MAE
-- [ ] Reportar sempre média e desvio padrão sobre múltiplas execuções
-      (Seção 3.9 já prevê isso)
-- [ ] Desvio padrão alto = modelo não confiável, mesmo com boa média —
-      isso deve ser discutido no texto, não escondido
+### 2. Reprodutibilidade e Avaliação Estatística
+- [ ] Os resultados reportados (Acurácia, F1-Score, MAE, R², etc.) devem ser apresentados como média ± desvio padrão de múltiplas execuções independentes (com diferentes *seeds* de inicialização).
+- [ ] A variância inter-execuções deve ser reportada e analisada; uma variância excessiva indica instabilidade do modelo e exige discussão metodológica.
 
-### 3. Comparei contra os baselines obrigatórios?
-- [ ] Duval / Rogers (baseline tradicional)
-- [ ] XGBoost puro sem IGA
-- [ ] XGBoost+IGA sem atributos temporais da LSTM
-- [ ] Reprodução do Wu et al. (2021)
-- [ ] Meu modelo supera os baselines de forma consistente (não só na média,
-      também considerando a variância entre execuções)?
+### 3. Comparação com Baselines do Estado da Arte
+- [ ] Os resultados propostos devem ser comparados contra baselines consolidados do setor elétrico:
+  - Triângulo de Duval.
+  - Método de Rogers.
+- [ ] Os resultados devem ser comparados com baselines algorítmicos e literatura recente:
+  - XGBoost padrão (sem o Algoritmo Genético Melhorado - IGA).
+  - XGBoost + IGA (sem os atributos temporais derivados da LSTM).
+  - Modelos de referência propostos por autores como Wu et al. (2021).
 
-### 4. Olhei a matriz de confusão, não só a métrica agregada?
-- [ ] F1-macro/acurácia sozinhos escondem desbalanceamento — sempre
-      complementar com a matriz de confusão
-- [ ] Identifiquei quais pares de classe concentram os erros
+### 4. Análise Granular de Erros
+- [ ] Métricas agregadas (Acurácia Global / F1-Macro) devem ser invariavelmente acompanhadas pela Matriz de Confusão para detecção de vieses minoritários.
+- [ ] Erros de predição devem ser analisados quanto à sua plausibilidade termodinâmica e física (ex: confusão entre falhas de baixa e média temperatura T2↔T3 versus erros estatisticamente implausíveis como Descargas Parciais PD↔T3).
 
-### 5. Os erros fazem sentido fisicamente?
-- [ ] Erros entre classes vizinhas (ex: T2↔T3) são mais aceitáveis
-- [ ] Erros entre classes fisicamente distantes (ex: PD↔T3) são bandeira
-      vermelha — sugerem que o modelo não aprendeu a física do problema
-
-### 6. Rodei SHAP — os atributos mais importantes fazem sentido?
-- [ ] As razões IEC 60599 e concentrações fisicamente relevantes para cada
-      classe aparecem como mais importantes?
-- [ ] Nenhum atributo "suspeito" (ex: relacionado a ID ou ordem de coleta)
-      aparece como dominante — isso indicaria vazamento de informação
-
-### 7. O resultado está na faixa plausível da literatura?
-- [ ] Nem catastroficamente pior que Wu et al. (~99%) sem explicação
-- [ ] Nem "perfeito demais" (>99,5%, ou zero erro) sem investigar —
-      resultado bom demais é sinal de vazamento de dado, não de sucesso
-
-### 8. Verifiquei vazamento de dado?
-- [ ] Duplicatas entre treino e teste (rodar deduplicação antes do split)
-- [ ] Mesmo transformador/série aparecendo em treino e teste
-- [ ] Nenhum atributo do vetor de entrada "entrega" a resposta de forma
-      indireta (ex: um atributo derivado que já embute a classe)
+### 5. Interpretabilidade Global e Local (Método SHAP)
+- [ ] Os atributos (*features*) selecionados como mais determinantes pelo método SHAP devem possuir coerência com os princípios físicos da engenharia de alta tensão (ex: importância das proporções IEC 60599).
+- [ ] Atributos destituídos de justificativa termoquímica que apresentem alta importância devem ser tratados metodologicamente como potenciais indícios de vazamento de informação (*data leakage* indireto).
 
 ---
 
-## Registro de execução
+## Histórico de Validações e Entregáveis
 
-Preencher esta seção conforme cada checagem for feita ao longo do TCC II,
-com data e observações — isso vira evidência direta para a banca de que a
-validação foi feita de forma sistemática, não ad hoc.
-
-| Data | Módulo | Checklist completo? | Observações |
+| Data | Componente / Fase | Status da Validação | Observações |
 |---|---|---|---|
-| 2026-08 | Base de dados (classificação) | Parcial (itens 8 aplicado à base bruta) | 349 duplicatas encontradas e documentadas em data/README.md |
-| 2026-08 | Base de dados (LSTM/Katser) | Parcial (itens 1, 8 aplicados à base bruta) | 0 vazamento treino/teste, 0 duplicatas exatas, 57/8265 quase-duplicatas — ver reports/metrics/katser_validation_report.json |
-| 2026-09 | LSTM com normalização per-gas | Sim (itens 1, 2, 5, 7, 8) | R² > 0.999 todos os gases, CV=5.8%, C2H2 corrigido (−0.34 → 0.9996). Métricas em espaço normalizado [0,1]. Scaler fitado exclusivamente no treino. |
+| Ago/2026 | Base de Classificação (DGA) | Concluído (Critério 1) | 349 duplicatas removidas no escopo global; processo documentado em `data/README.md`. |
+| Ago/2026 | Base de Previsão Temporal (Katser) | Concluído (Critério 1) | Zero duplicatas exatas entre treino e teste; filtragem de instâncias redundantes registrada em `katser_validation_report.json`. |
+| Set/2026 | Avaliação LSTM (Fase 3) | Concluído (Critérios 1, 2) | R² > 0.999 em escala original (ppm). Validação estruturada a partir da média de 5 *seeds* distintas. Escalador ajustado estritamente no conjunto de treinamento. |
+

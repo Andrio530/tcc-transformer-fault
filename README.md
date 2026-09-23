@@ -22,16 +22,10 @@ reports/
 tests/
 ```
 
-## IMPORTANTE: leia antes de continuar
+## Metodologia e Documentação
 
-1. `reports/resumo_reuniao_orientadora.md` — leve isso para a próxima
-   reunião com a Profa. Janaína. Resume todas as decisões de dado tomadas
-   e o que precisa do aval dela.
-2. `reports/validation_checklist.md` — checklist de 8 pontos para validar
-   QUALQUER resultado de modelo antes de aceitá-lo como confiável. Use em
-   toda fase daqui pra frente, não só no final.
-3. `data/README.md` — detalhamento técnico completo da proveniência de
-   cada base de dados.
+- `reports/validation_checklist.md`: Protocolo formal de validação metodológica a ser seguido em todos os experimentos (prevenção de data leakage, avaliação estatística, baselines e SHAP).
+- `data/README.md`: Detalhamento técnico completo da proveniência, escopo e processamento prévio de cada base de dados utilizada.
 
 ## Fases de implementação
 
