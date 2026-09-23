@@ -11,3 +11,10 @@ data/raw/*
 .DS_Store
 .vscode/
 *.swp
+
+# Arquivos de planejamento e logs da IA
+*implementation_plan*.md
+execution_guide*.md
+walkthrough*.md
+HANDOFF_PROMPT.md
+analise_resultados*.md
