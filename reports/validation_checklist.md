@@ -75,3 +75,4 @@ validação foi feita de forma sistemática, não ad hoc.
 |---|---|---|---|
 | 2026-08 | Base de dados (classificação) | Parcial (itens 8 aplicado à base bruta) | 349 duplicatas encontradas e documentadas em data/README.md |
 | 2026-08 | Base de dados (LSTM/Katser) | Parcial (itens 1, 8 aplicados à base bruta) | 0 vazamento treino/teste, 0 duplicatas exatas, 57/8265 quase-duplicatas — ver reports/metrics/katser_validation_report.json |
+| 2026-09 | LSTM com normalização per-gas | Sim (itens 1, 2, 5, 7, 8) | R² > 0.999 todos os gases, CV=5.8%, C2H2 corrigido (−0.34 → 0.9996). Métricas em espaço normalizado [0,1]. Scaler fitado exclusivamente no treino. |

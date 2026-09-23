@@ -16,7 +16,12 @@ Horizontes testados (alinhados com o artigo de referencia):
     h=56  ->  672h    (4 semanas - Semana 4 do artigo)
     h=70  ->  840h    (5 semanas - Semana 5 do artigo, limite >85%)
     h=84  ->  1008h   (6 semanas - Semana 6 do artigo, inicio queda)
-    h=98  ->  1176h   (7 semanas - Semana 7 do artigo, horizonte maximo)
+    h=98  ->  1176h   (7 semanas - Semana 7 do artigo)
+    h=112 ->  1344h   (8 semanas)
+    h=126 ->  1512h   (9 semanas)
+    h=140 ->  1680h   (10 semanas - estimativa do ponto de corte R2~0.80)
+    h=154 ->  1848h   (11 semanas)
+    h=168 ->  2016h   (12 semanas - limite superior de busca)
 
 Criterio de corte (horizonte maximo aceitavel):
     R2 medio entre gases >= R2_THRESHOLD (padrao: 0.80)
@@ -62,7 +67,7 @@ logger = logging.getLogger(__name__)
 # Configuracao
 # ---------------------------------------------------------------------------
 
-HORIZONTES: list[int] = [1, 2, 4, 7, 14, 28, 42, 56, 70, 84, 98]
+HORIZONTES: list[int] = [1, 2, 4, 7, 14, 28, 42, 56, 70, 84, 98, 112, 126, 140, 154, 168]
 HORAS_POR_PASSO: int = 12
 SEMANAS_POR_PASSO: float = HORAS_POR_PASSO / (7 * 24)
 R2_THRESHOLD: float = 0.80
@@ -218,6 +223,7 @@ def avaliar_horizonte(
 
 def avaliar_multiplos_horizontes(
     w: int,
+    json_path: Path,
     normalizar: bool = True,
     seeds: list[int] = SEEDS_AVALIACAO,
     horizontes: list[int] = HORIZONTES,
@@ -227,25 +233,46 @@ def avaliar_multiplos_horizontes(
 
     Para cada horizonte h, retreina o modelo com cada seed e agrega
     os resultados (media +/- desvio padrao entre seeds).
+    Salva progresso incremental em json_path.
     """
     _, _, _, _, s_teste, _ = carregar_splits()
 
-    resultados: dict = {
-        "w_star": w,
-        "seeds": seeds,
-        "n_seeds": len(seeds),
-        "n_series_por_seed": n_series,
-        "horizontes_passos": horizontes,
-        "horas_por_passo": HORAS_POR_PASSO,
-        "r2_threshold": R2_THRESHOLD,
-        "mae_pct_threshold": MAE_PCT_THRESHOLD,
-        "normalizar": normalizar,
-        "por_horizonte": {},
-    }
+    resultados = None
+    if json_path.exists():
+        try:
+            with open(json_path, "r", encoding="utf-8") as f:
+                resultados = json.load(f)
+            if resultados.get("w_star") != w or resultados.get("normalizar") != normalizar:
+                logger.warning("Configuracoes mudaram. Ignorando progresso salvo e recomecando.")
+                resultados = None
+            else:
+                logger.info("Progresso anterior carregado de %s", json_path.name)
+        except Exception as e:
+            logger.warning("Erro ao ler %s: %s. Recomecando.", json_path.name, e)
+            resultados = None
+
+    if resultados is None:
+        resultados = {
+            "w_star": w,
+            "seeds": seeds,
+            "n_seeds": len(seeds),
+            "n_series_por_seed": n_series,
+            "horizontes_passos": horizontes,
+            "horas_por_passo": HORAS_POR_PASSO,
+            "r2_threshold": R2_THRESHOLD,
+            "mae_pct_threshold": MAE_PCT_THRESHOLD,
+            "normalizar": normalizar,
+            "por_horizonte": {},
+        }
 
     for h in horizontes:
         h_horas = h * HORAS_POR_PASSO
         h_semanas = h * SEMANAS_POR_PASSO
+        
+        if str(h) in resultados["por_horizonte"]:
+            logger.info("=== Horizonte h=%d (%dh = %.1f semanas) [JA CONCLUIDO] ===", h, h_horas, h_semanas)
+            continue
+            
         logger.info("=== Horizonte h=%d (%dh = %.1f semanas) ===", h, h_horas, h_semanas)
 
         r2_medio_seeds:    list[float] = []
@@ -309,6 +336,10 @@ def avaliar_multiplos_horizontes(
         r2_h = resultados["por_horizonte"][str(h)]["r2_medio"]["media"]
         logger.info("  h=%d | R2 medio=%.4f | %s", h, r2_h,
                     "ACEITAVEL" if r2_h >= R2_THRESHOLD else "ABAIXO DO THRESHOLD")
+
+        with open(json_path, "w", encoding="utf-8") as f:
+            json.dump(resultados, f, ensure_ascii=False, indent=2)
+        logger.info("  Progresso salvo para h=%d", h)
 
     horizonte_max = _determinar_horizonte_maximo(resultados)
     resultados["horizonte_max_aceitavel"] = horizonte_max
@@ -518,13 +549,14 @@ def main() -> None:
     logger.info("Horizontes: %s", HORIZONTES)
     logger.info("Threshold R2: %.2f | Threshold MAE-pct: %.1f%%", R2_THRESHOLD, MAE_PCT_THRESHOLD)
 
+    METRICS_DIR.mkdir(parents=True, exist_ok=True)
+    json_path = METRICS_DIR / f"lstm_multi_horizon_results{sufixo}.json"
+
     resultados = avaliar_multiplos_horizontes(
-        w=w, normalizar=args.normalizar, seeds=seeds,
+        w=w, json_path=json_path, normalizar=args.normalizar, seeds=seeds,
         horizontes=HORIZONTES, n_series=args.n_series,
     )
 
-    METRICS_DIR.mkdir(parents=True, exist_ok=True)
-    json_path = METRICS_DIR / f"lstm_multi_horizon_results{sufixo}.json"
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(resultados, f, ensure_ascii=False, indent=2)
     logger.info("Resultados salvos em %s", json_path)
