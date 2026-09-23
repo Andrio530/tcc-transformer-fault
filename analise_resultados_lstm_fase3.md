@@ -16,7 +16,7 @@ A Fase 3 do TCC implementou o **Estágio 1 do modelo híbrido**: uma LSTM empilh
 | Batch size | 1024 |
 | Early stopping | patience=15, min_delta=1e-6 |
 | ReduceLROnPlateau | factor=0.5, patience=7 |
-| Normalização adicional | **Não** (dados já pré-normalizados pelo Katser) |
+| Normalização adicional | **Sim** (`ScalerPerGas` fitado apenas no treino) |
 | Seeds avaliadas | 42, 123, 456, 789, 2024 |
 
 ### Dados utilizados

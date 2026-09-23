@@ -47,7 +47,10 @@ tests/
   - [x] Normalização (avaliar log-transform antes do min-max)
   - [x] Construção de janelas deslizantes (base Katser, 4 gases)
   - [x] Split treino/validação (teste já vem oficial do Katser)
-- [ ] Fase 3 — Módulo LSTM (previsão temporal, 4 gases)
+- [x] Fase 3 — Módulo LSTM (previsão temporal, 4 gases)
+  - [x] Busca do tamanho da janela ideal (w*=50)
+  - [x] Avaliação robusta com 5 seeds aleatórias e normalização per-gas
+  - [x] Avaliação de multi-horizontes (degradação da previsão)
 - [ ] Fase 4 — Engenharia de atributos (Grupos 1, 2 e 3 — ajustado p/ 4 gases)
 - [ ] Fase 5 — IGA + XGBoost (classificação)
 - [ ] Fase 6 — Protocolo de ablação
