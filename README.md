@@ -9,7 +9,7 @@ Este repositório contém a implementação completa do modelo híbrido **LSTM +
 
 ---
 
-## 📌 Sobre o Projeto
+## Sobre o Projeto
 
 A manutenção preditiva de transformadores de potência é crítica para a segurança e estabilidade do sistema elétrico. Os métodos tradicionais de DGA (Análise de Gases Dissolvidos) são amplamente utilizados, mas possuem limitações na identificação precoce e na modelagem da evolução temporal das falhas.
 
@@ -19,9 +19,9 @@ Este projeto propõe uma arquitetura de aprendizado de máquina em duas etapas:
 
 ---
 
-## 🏗️ Estrutura do Repositório
+##  Estrutura do Repositório
 
-O projeto foi estruturado seguindo as melhores práticas de Engenharia de Dados e Machine Learning:
+O projeto foi estruturado da seguinte forma:
 
 - `data/`: Datasets originais e processados. Consulte o arquivo `data/README.md` para o rigor metodológico de escolha de cada base.
 - `notebooks/`: Análises exploratórias e documentação interativa em Jupyter.
@@ -35,17 +35,17 @@ O projeto foi estruturado seguindo as melhores práticas de Engenharia de Dados 
 
 ---
 
-## 💾 Bases de Dados
+## Bases de Dados
 
-Foram utilizadas duas bases de dados reais, meticulosamente escolhidas para suprir as demandas híbridas do modelo proativo:
+Foram utilizadas duas bases de dados reais:
 1. **Base Temporal (Katser et al., 2022):** 3.000 séries temporais (medidas a cada 12h) usadas exclusivamente para ensinar a LSTM a prever a curva futura dos gases.
 2. **Base Diagnóstica (IEC 60599 / China):** 2.321 amostras estáticas cobrindo perfeitamente as 7 classes padronizadas de falhas térmicas e elétricas, usadas para treinar o classificador XGBoost.
 
-> **Documentação de Dados:** O processo completo de busca, validação contra vazamento de dados, deduplicação e análise exploratória de ambas as bases está registrado de forma transparente em [`data/README.md`](data/README.md).
+> **Documentação de Dados:** O processo completo de busca, validação contra vazamento de dados, deduplicação e análise exploratória de ambas as bases está registrado em [`data/README.md`](data/README.md).
 
 ---
 
-## ⚙️ Instalação e Reprodução
+## Instalação e Reprodução
 
 Para reproduzir os treinamentos e avaliações, configure seu ambiente virtual Python e instale as dependências:
 

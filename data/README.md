@@ -46,4 +46,4 @@ Este dataset estático de DGA foi escolhido por possuir um volume elevado de amo
 - `data/external/`: Armazena os dados brutos e intocados exatamente da forma como foram obtidos das fontes primárias. Nenhuma modificação é feita diretamente nestes arquivos para garantir reprodutibilidade.
 - `data/processed/`: Armazena configurações geradas pelo sistema, *scalers* salvos (ex: pesos de normalização), splits de dados processados e os melhores hiperparâmetros encontrados pelos algoritmos de busca (ex: configurações da LSTM).
 
-> **Nota sobre o Controle de Versão:** Todos os arquivos de dados brutos encontram-se versionados neste repositório. O tamanho total (aproximadamente 20 MB) permite a permanência segura no Git, garantindo que pesquisadores e avaliadores possam clonar o projeto e reproduzir todos os experimentos sem a necessidade de acessar links externos ou fazer downloads avulsos.
+> **Nota sobre o Controle de Versão:** Todos os arquivos de dados brutos encontram-se versionados neste repositório
