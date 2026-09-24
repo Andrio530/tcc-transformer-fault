@@ -67,7 +67,7 @@ logger = logging.getLogger(__name__)
 # Configuracao
 # ---------------------------------------------------------------------------
 
-HORIZONTES: list[int] = [1, 2, 4, 7, 14, 28, 42, 56, 70, 84, 98, 112, 126, 140, 154, 168]
+HORIZONTES: list[int] = [1, 2, 4, 7, 14, 28, 42, 56, 70, 84, 98, 112, 126]
 HORAS_POR_PASSO: int = 12
 SEMANAS_POR_PASSO: float = HORAS_POR_PASSO / (7 * 24)
 R2_THRESHOLD: float = 0.80
@@ -572,6 +572,20 @@ def main() -> None:
     logger.info("  R2 medio no ponto de corte: %.4f", h_max["r2_medio"])
     logger.info("  Criterio: %s", h_max["criterio"])
     logger.info("=" * 60)
+    
+    # Força o download no Colab ao finalizar
+    try:
+        from google.colab import files
+        logger.info("Baixando JSON e gráficos automaticamente no Colab...")
+        files.download(str(json_path))
+        fig_r2 = FIGURES_DIR / f"lstm_multi_horizon_r2{sufixo}.png"
+        fig_mae = FIGURES_DIR / f"lstm_multi_horizon_mae_pct{sufixo}.png"
+        if fig_r2.exists():
+            files.download(str(fig_r2))
+        if fig_mae.exists():
+            files.download(str(fig_mae))
+    except ImportError:
+        pass
 
 
 if __name__ == "__main__":
