@@ -28,20 +28,29 @@ logger = logging.getLogger(__name__)
 
 
 def main() -> None:
-    logger.info("Fase 4 — Engenharia de Atributos")
+    logger.info("Fase 4 - Engenharia de Atributos")
     logger.info("=" * 60)
 
-    # Track A: features para o sistema híbrido (base Katser)
-    logger.info("Iniciando Track A (Katser)...")
+    # Track A: features para o sistema hibrido (base Katser)
+    # Requer TensorFlow instalado (rodar no Colab)
+    logger.info("Iniciando Track A (Katser - sistema hibrido)...")
     from src.feature_engineering.build_katser_features import main as run_katser  # noqa: PLC0415
     run_katser()
 
     logger.info("=" * 60)
-    logger.info("Fase 4 concluída. Arquivos gerados em data/processed/:")
-    logger.info("  katser_features_train.csv")
-    logger.info("  katser_features_val.csv")
-    logger.info("  katser_features_test.csv")
-    logger.info("  katser_feature_scaler.pkl")
+
+    # Track B: features para o classificador ampliado (base chinesa)
+    # Nao requer TensorFlow - pode rodar localmente
+    logger.info("Iniciando Track B (China - classificador ampliado)...")
+    from src.feature_engineering.build_classification_features import main as run_china  # noqa: PLC0415
+    run_china()
+
+    logger.info("=" * 60)
+    logger.info("Fase 4 concluida. Arquivos gerados em data/processed/:")
+    logger.info("  [Track A] katser_features_{train,val,test}.csv")
+    logger.info("  [Track A] katser_feature_scaler.pkl")
+    logger.info("  [Track B] china_features_{train,train_smote,val,test}.csv")
+    logger.info("  [Track B] china_feature_scaler.pkl")
 
 
 if __name__ == "__main__":
