@@ -5,8 +5,12 @@ data/raw/*
 !data/raw/.gitkeep
 .ipynb_checkpoints/
 *.h5
+# Modelos Keras e scalers em data/processed/ sao versionados (necessarios para reproducao)
+# Demais .keras fora de data/processed/ sao ignorados
 *.keras
+!data/processed/*.keras
 *.pkl
+!data/processed/*.pkl
 *.joblib
 .DS_Store
 .vscode/
