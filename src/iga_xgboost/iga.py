@@ -48,6 +48,7 @@ from src.iga_xgboost.cromossomo import (  # noqa: E402
 logger = logging.getLogger(__name__)
 
 # Número de folds para avaliação do fitness
+# Número de folds para avaliação do fitness
 N_FOLDS_FITNESS = 5
 
 # Probabilidade de crossover por par de pais
@@ -123,12 +124,15 @@ class IGA:
         idx_features = [self.features.index(f) for f in features_ativas]
         X_sub = self.X_train[:, idx_features]
 
+        # n_jobs=1 no XGBClassifier + n_jobs=-1 no cross_val_score:
+        # os N_FOLDS_FITNESS folds rodam em paralelo em cores separados.
+        # Usar n_jobs=-1 em ambos causaria oversubscription de threads.
         modelo = XGBClassifier(
             **hparams,
             tree_method="hist",
             eval_metric="mlogloss",
             random_state=self.seed,
-            n_jobs=-1,
+            n_jobs=1,
             verbosity=0,
         )
 
@@ -136,7 +140,7 @@ class IGA:
         try:
             scores = cross_val_score(
                 modelo, X_sub, self.y_train,
-                cv=cv, scoring="f1_macro", n_jobs=1,
+                cv=cv, scoring="f1_macro", n_jobs=-1,  # folds em paralelo
             )
             return float(np.clip(scores.mean(), 0.0, 1.0))
         except Exception as exc:
