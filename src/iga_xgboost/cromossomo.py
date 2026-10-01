@@ -52,12 +52,26 @@ FEATURES_TRACK_B: list[str] = [
     "ratio_CH4_H2", "ratio_C2H2_C2H4", "ratio_C2H4_C2H6", "ratio_C2H2_CH4",
 ]
 
+FEATURES_TRACK_WU: list[str] = [
+    "H2", "CH4", "C2H6", "C2H4", "C2H2",
+    "ratio_CH4_H2", "ratio_C2H4_C2H6", "ratio_C2H2_C2H4",
+    "ratio_C2H2_C2H6",
+    "TH", "TH1",
+    "ratio_CH4_TH", "ratio_C2H4_TH", "ratio_C2H2_TH",
+    "ratio_CH4_TH1", "ratio_C2H6_TH1", "ratio_C2H4_TH1", "ratio_C2H2_TH1",
+]
+
 # Features de razão IEC — recebem probabilidade maior de ativação na inicialização
 _RAZOES_IEC_A: frozenset[str] = frozenset({
     "ratio_C2H2_C2H4", "ratio_H2_C2H2", "ratio_CO_C2H4",
 })
 _RAZOES_IEC_B: frozenset[str] = frozenset({
     "ratio_CH4_H2", "ratio_C2H2_C2H4", "ratio_C2H4_C2H6", "ratio_C2H2_CH4",
+})
+_RAZOES_IEC_WU: frozenset[str] = frozenset({
+    "ratio_CH4_H2", "ratio_C2H4_C2H6", "ratio_C2H2_C2H4", "ratio_C2H2_C2H6",
+    "ratio_CH4_TH", "ratio_C2H4_TH", "ratio_C2H2_TH",
+    "ratio_CH4_TH1", "ratio_C2H6_TH1", "ratio_C2H4_TH1", "ratio_C2H2_TH1",
 })
 
 MIN_FEATURES_ATIVAS: int = 2  # restrição de viabilidade
@@ -73,7 +87,9 @@ def _specs_do_track(track: str) -> tuple[list[str], frozenset[str]]:
         return FEATURES_TRACK_A, _RAZOES_IEC_A
     if track == "B":
         return FEATURES_TRACK_B, _RAZOES_IEC_B
-    raise ValueError(f"Track inválido: '{track}'. Use 'A' ou 'B'.")
+    if track == "WU":
+        return FEATURES_TRACK_WU, _RAZOES_IEC_WU
+    raise ValueError(f"Track inválido: '{track}'. Use 'A', 'B' ou 'WU'.")
 
 
 def cromossomo_len(track: str) -> int:

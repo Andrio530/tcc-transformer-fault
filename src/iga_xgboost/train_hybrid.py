@@ -25,9 +25,9 @@ import pickle
 import sys
 from pathlib import Path
 
+from collections import Counter
 import numpy as np
 import pandas as pd
-from imblearn.over_sampling import SMOTE
 from sklearn.metrics import (
     accuracy_score,
     classification_report,
@@ -124,28 +124,7 @@ def carregar_dados() -> tuple:
     return X_train, y_train, X_val, y_val, X_test, y_test
 
 
-# ---------------------------------------------------------------------------
-# 2. SMOTE — tratamento de desbalanceamento
-# ---------------------------------------------------------------------------
 
-def aplicar_smote(
-    X_train: np.ndarray,
-    y_train: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Aplica SMOTE no treino para balancear as 4 classes.
-
-    k_neighbors=5 é adequado pois a classe minoritária (PD) tem 76 amostras.
-    """
-    smote = SMOTE(random_state=RANDOM_SEED, k_neighbors=5)
-    X_res, y_res = smote.fit_resample(X_train, y_train)
-
-    logger.info(
-        "SMOTE aplicado: %d → %d amostras | distribuição: %s",
-        len(y_train), len(y_res),
-        {LABEL_MAP_A_INV[k]: int(v) for k, v in
-         zip(*np.unique(y_res, return_counts=True))},
-    )
-    return X_res.astype(np.float32), y_res.astype(np.int32)
 
 
 # ---------------------------------------------------------------------------
@@ -157,6 +136,7 @@ def _treinar_xgboost(
     y_train: np.ndarray,
     hparams: dict,
     seed: int,
+    sample_weight: np.ndarray | None = None,
 ) -> XGBClassifier:
     """Treina um XGBClassifier com os parâmetros fornecidos."""
     modelo = XGBClassifier(
@@ -167,7 +147,7 @@ def _treinar_xgboost(
         n_jobs=-1,
         verbosity=0,
     )
-    modelo.fit(X_train, y_train)
+    modelo.fit(X_train, y_train, sample_weight=sample_weight)
     return modelo
 
 
@@ -206,13 +186,14 @@ def _avaliar_multi_seed(
     hparams: dict,
     features_idx: list[int],
     classes: list[str],
+    sample_weight: np.ndarray | None = None,
 ) -> dict:
     """Treina 5 vezes com seeds diferentes e retorna média ± desvio."""
     f1_scores: list[float] = []
     acc_scores: list[float] = []
 
     for seed in SEEDS_AVALIACAO:
-        m = _treinar_xgboost(X_train[:, features_idx], y_train, hparams, seed)
+        m = _treinar_xgboost(X_train[:, features_idx], y_train, hparams, seed, sample_weight=sample_weight)
         y_pred = m.predict(X_test[:, features_idx])
         f1_scores.append(float(f1_score(y_test, y_pred, average="macro",
                                         zero_division=0)))
@@ -243,11 +224,20 @@ def main() -> dict:
     # 1. Carrega dados
     X_train, y_train, X_val, y_val, X_test, y_test = carregar_dados()
 
+    # 2. Pesos das classes (sample_weight) em vez de SMOTE
+    counts = Counter(y_train)
+    total = len(y_train)
+    n_classes = len(counts)
+    sample_weights = np.array([total / (n_classes * counts[yi]) for yi in y_train])
+
     # -------------------------------------------------------------------
     # Experimento C1 — IGA-XGBoost (otimizado)
     # -------------------------------------------------------------------
     logger.info("Executando IGA (Track A)...")
-    iga = IGA(track=TRACK, X_train=X_train, y_train=y_train, seed=RANDOM_SEED)
+    iga = IGA(
+        track=TRACK, X_train=X_train, y_train=y_train, seed=RANDOM_SEED,
+        usar_smote=False, sample_weight=sample_weights
+    )
     melhor_crom = iga.evoluir()
 
     features_ativas, hparams_iga = decodificar(melhor_crom, TRACK)
@@ -255,19 +245,18 @@ def main() -> dict:
 
     logger.info("Treinando modelo final (C1 — IGA)...")
     
-    # 2. SMOTE para treinar o modelo final e os multi-seeds
-    X_train_sm, y_train_sm = aplicar_smote(X_train, y_train)
-    
     modelo_iga = _treinar_xgboost(
-        X_train_sm[:, features_idx_iga], y_train_sm, hparams_iga, RANDOM_SEED,
+        X_train[:, features_idx_iga], y_train, hparams_iga, RANDOM_SEED,
+        sample_weight=sample_weights
     )
 
     metricas_c1_val  = _avaliar_modelo(modelo_iga, X_val[:, features_idx_iga],
                                        y_val, classes)
     metricas_c1_test = _avaliar_modelo(modelo_iga, X_test[:, features_idx_iga],
                                        y_test, classes)
-    multiseed_c1 = _avaliar_multi_seed(X_train_sm, y_train_sm, X_test, y_test,
-                                       hparams_iga, features_idx_iga, classes)
+    multiseed_c1 = _avaliar_multi_seed(X_train, y_train, X_test, y_test,
+                                       hparams_iga, features_idx_iga, classes,
+                                       sample_weight=sample_weights)
 
     logger.info(
         "C1 (IGA) — Val F1=%.4f | Teste F1=%.4f ± %.4f",
@@ -281,12 +270,11 @@ def main() -> dict:
     # -------------------------------------------------------------------
     logger.info("Treinando modelo default (C2 — sem IGA)...")
     todas_features_idx = list(range(len(FEATURES_TRACK_A)))
-    modelo_default = _treinar_xgboost(X_train_sm, y_train_sm,
-                                      HPARAMS_DEFAULT, RANDOM_SEED)
+    modelo_default = _treinar_xgboost(X_train, y_train, HPARAMS_DEFAULT, RANDOM_SEED, sample_weight=sample_weights)
     metricas_c2_val  = _avaliar_modelo(modelo_default, X_val, y_val, classes)
     metricas_c2_test = _avaliar_modelo(modelo_default, X_test, y_test, classes)
-    multiseed_c2 = _avaliar_multi_seed(X_train_sm, y_train_sm, X_test, y_test,
-                                       HPARAMS_DEFAULT, todas_features_idx, classes)
+    multiseed_c2 = _avaliar_multi_seed(X_train, y_train, X_test, y_test,
+                                       HPARAMS_DEFAULT, todas_features_idx, classes, sample_weight=sample_weights)
 
     logger.info(
         "C2 (default) — Val F1=%.4f | Teste F1=%.4f ± %.4f",

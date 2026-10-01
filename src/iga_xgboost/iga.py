@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.preprocessing import FunctionTransformer
 from xgboost import XGBClassifier
 from imblearn.pipeline import Pipeline as ImbPipeline
 from imblearn.over_sampling import SMOTE
@@ -95,6 +96,8 @@ class IGA:
         seed: int = RANDOM_SEED,
         usar_smote: bool = True,
         smote_k_neighbors: int = 5,
+        sample_weight: np.ndarray | None = None,
+        smote_sampler = None,
     ) -> None:
         self.track = track
         self.X_train = X_train
@@ -103,6 +106,8 @@ class IGA:
         self.rng = np.random.default_rng(seed)
         self.usar_smote = usar_smote
         self.smote_k_neighbors = smote_k_neighbors
+        self.sample_weight = sample_weight
+        self.smote_sampler = smote_sampler
 
         self.features, _ = _specs_do_track(track)
         self.n_features = len(self.features)
@@ -128,11 +133,11 @@ class IGA:
 
         features_ativas, hparams = decodificar(cromossomo, self.track)
         idx_features = [self.features.index(f) for f in features_ativas]
-        X_sub = self.X_train[:, idx_features]
+        
+        # Seleção de features move-se para dentro do pipeline
+        # Assim o SMOTE (especialmente CustomSMOTE) tem acesso a todas as features
+        selector = FunctionTransformer(lambda X, idx=idx_features: X[:, idx])
 
-        # n_jobs=1 no XGBClassifier + n_jobs=-1 no cross_val_score:
-        # os N_FOLDS_FITNESS folds rodam em paralelo em cores separados.
-        # Usar n_jobs=-1 em ambos causaria oversubscription de threads.
         clf = XGBClassifier(
             **hparams,
             tree_method="hist",
@@ -143,22 +148,40 @@ class IGA:
         )
 
         if self.usar_smote:
+            sampler = self.smote_sampler if self.smote_sampler is not None else SMOTE(random_state=self.seed, k_neighbors=self.smote_k_neighbors)
             pipeline = ImbPipeline([
-                ("smote", SMOTE(random_state=self.seed, k_neighbors=self.smote_k_neighbors)),
+                ("smote", sampler),
+                ("select", selector),
                 ("clf", clf),
             ])
+            fit_params = {}
         else:
-            pipeline = clf
+            pipeline = ImbPipeline([
+                ("select", selector),
+                ("clf", clf),
+            ])
+            fit_params = {"clf__sample_weight": self.sample_weight} if self.sample_weight is not None else {}
 
         cv = StratifiedKFold(n_splits=N_FOLDS_FITNESS, shuffle=True, random_state=self.seed)
+        
+        import sklearn
+        from packaging import version
+        
+        cv_kwargs = {}
+        if version.parse(sklearn.__version__) >= version.parse("1.4"):
+            cv_kwargs["params"] = fit_params
+        else:
+            cv_kwargs["fit_params"] = fit_params
+            
         try:
             scores = cross_val_score(
-                pipeline, X_sub, self.y_train,
+                pipeline, self.X_train, self.y_train,
                 cv=cv, scoring="f1_macro", n_jobs=-1,  # folds em paralelo
+                **cv_kwargs
             )
             return float(np.clip(scores.mean(), 0.0, 1.0))
         except Exception as exc:
-            logger.debug("Erro ao avaliar cromossomo: %s", exc)
+            logger.error("Erro ao avaliar cromossomo: %s", exc)
             return 0.0
 
     def _avaliar_populacao(self, populacao: list[np.ndarray]) -> list[float]:

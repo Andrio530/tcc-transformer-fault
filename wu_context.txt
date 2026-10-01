@@ -1,0 +1,259 @@
+21
+Tabela 1 – continuação
+Algoritmo Referência Vantagem princi- Limitação para
+em DGA pal este problema
+XGBoost ✓ Wu et al. Regularização na- Operação estática,
+(2021) tiva; tratamento de sem modelagem
+valores faltantes; temporal; hiperpa-
+suporte a desba- râmetros sensíveis
+lanceamento via sem otimização
+scale_pos_weight adequada
+LightGBM – Mais rápido em Menor adoção
+datasets maiores; no domínio DGA;
+crescimento leaf- maior risco de over-
+wise pode melho- fitting em datasets
+rar precisão pequenos, especial-
+mente com menos
+de 500 amostras
+Redes neurais
+MLP / ANN Ali et al. Alta capacidade de Requer volume
+(2023) modelagem não maior de dados ro-
+linear; flexível para tulados; sem memó-
+múltiplas saídas ria temporal; sensí-
+vel à inicialização
+CNN LeCun et al. Extração automá- Projetada para da-
+(1998) tica de padrões dos com estrutura
+locais espacial; dados de
+DGA em formato ta-
+bular não possuem
+essa propriedade
+naturalmente
+Modelos de séries temporais
+Continua na próxima página
+---
+22
+Tabela 1 – continuação
+Algoritmo Referência Vantagem princi- Limitação para
+em DGA pal este problema
+ARIMA Ali et al. Modelo clássico, Univariado por na-
+(2023) interpretável e efi- tureza; incapaz de
+ciente para séries capturar não linea-
+estacionárias cur- ridades nem a co-
+tas evolução de múlti-
+plos gases
+LSTM ✓ Wang et al. Captura dependên- Custo computacio-
+(2023) cias temporais de nal maior que mo-
+longo prazo; mul- delos clássicos;
+tivariado nativo; sensível a hiperpa-
+adequado para de- râmetros
+gradação gradual
+Transformer Zhu et al. Atenção global Requer volume de
+(2023) para dependências dados superior ao
+longas; estado disponível nas ba-
+da arte em séries ses públicas de
+extensas DGA; ainda inci-
+piente no domínio
+Otimização evolutiva
+GA convenci- Ali et al. Busca global sem Convergência pre-
+onal (2023) gradiente; aplicá- matura; inicializa-
+vel à seleção de ção aleatória inefici-
+atributos e hiperpa- ente nas gerações
+râmetros iniciais
+IGA ✓ Wu et al. Inicialização heu- Custo computacio-
+(2021) rística; cruzamento nal proporcional ao
+adaptativo; elitismo número de avalia-
+para preservar me- ções do classifica-
+lhores soluções dor
+Continua na próxima página
+---
+23
+Tabela 1 – continuação
+Algoritmo Referência Vantagem princi- Limitação para
+em DGA pal este problema
+PSO / Bayesi- – Otimização baye- Não escala bem
+ana siana eficiente em para espaços mis-
+número de avalia- tos, binários e contí-
+ções nuos, como a sele-
+ção simultânea de
+atributos e hiperpa-
+râmetros
+Fonte:elaboradopeloautorcombaseemAlietal.(2023),Al-Sakinietal.(2025),Wuetal.(2021),
+Zhuetal.(2023)eLeCunetal.(1998)
+Nota:✓indicaastécnicasadotadasnestetrabalho.
+2.2.2 CLASSIFICADORES CLÁSSICOS
+Entre os classificadores clássicos, o SVM demonstra bom desempenho em
+espaços de alta dimensão, porém apresenta dificuldades quando as classes são
+sobrepostas. Esse é um problema frequente em dados de DGA, já que as classes T2 e
+T3, por exemplo, compartilham faixas de concentração similares para determinados
+gases(AL-SAKINIetal.,2025).OKNNeasÁrvoresdeDecisãoindividuaisapresentam
+limitações de robustez e generalização, sendo tipicamente superados por métodos de
+ensemble quando o volume de dados é limitado (ALI et al., 2023).
+O Random Forest oferece boa generalização e produz importância de atributos
+de forma nativa, mas não incorpora mecanismos de otimização de hiperparâmetros
+nem tratamento direto do desbalanceamento de classes. O Naive Bayes, embora útil
+comolinhadebaseprobabilística,assumeindependênciaentreasvariáveisdeentrada,
+premissa que é claramente violada em dados de DGA, onde os gases co-evoluem por
+um mecanismo físico comum (ALI et al., 2023).
+2.2.3 ENSEMBLES E BOOSTING
+Métodos de ensemble combinam múltiplos modelos de aprendizado de máquina
+para obter desempenho superior ao de um modelo isolado. A agregação tende a
+reduzir a variância e tornar a predição mais estável, especialmente quando os modelos
+individuais cometem erros não perfeitamente correlacionados. No bagging (bootstrap
+aggregating), os modelos são treinados em subconjuntos reamostrados e agregados
+pormédiaouvotação.Noboosting,emcontraste,osmodelossãoadicionadosdeforma
+---
+32
+Tabela 2 – Comparação entre trabalhos relacionados e a proposta deste estudo
+Trabalho Abordagem Tipo Vantagens Limitações
+Wu et al. IGA+XGBoost Classificação Alta acurácia Não considera
+(2021) (∼99%) e otimi- a evolução
+zação conjunta temporal dos
+de atributos e dados;Dataset
+hiperparâmetros desbalanceado
+sem métricas por
+classe
+Wang et al. LSTM + Classi- Previsão + Modelagem tem- Classificação
+(2023) ficadores Classifica- poral e previsão não otimizada de
+ção defalhasincipien- forma integrada
+tes
+Ali et al. Métodos tradi- Revisão Visão abran- Não propõe mo-
+(2023) cionais + ML gente das delo específico;
+(review) técnicas de DGA sem contribuição
+e diagnóstico experimental di-
+reta
+Al-Sakini et Machine Lear- Classificação Aplicação prática Abordagem
+al. (2025) ning aplicado à de ML em dados focada em diag-
+DGA reais nóstico estático
+Tightiz et al. ANFIS + Re- Classificação Combina inter- Exige ajuste fino
+(2020) gras de associ- pretabilidade intensivoenãoin-
+ação fuzzy e regras de corpora modela-
+associação gem temporal
+Zhu et al. Transformer Previsão Captura depen- Altocustocompu-
+(2023) para séries dências longas tacional e neces-
+temporais por mecanismo sidade de maior
+de atenção volume de dados
+Proposta LSTM + IGA + Híbrido Integra previ- Maior complexi-
+deste traba- XGBoost são temporal dade computaci-
+lho e classificação onal; dependente
+otimizada; abor- de séries tempo-
+dagem proativa; rais rotuladas
+trata desbalance-
+amento
+Nesse contexto, destacam-se abordagens que utilizam modelos de aprendizado
+supervisionado e técnicas híbridas para melhorar a precisão do diagnóstico. Entre os
+avanços recentes, (WU et al., 2021) propõem um modelo híbrido que combina um
+Algoritmo Genético Melhorado (IGA) com o algoritmo XGBoost. A principal contribuição
+dessa abordagem reside na otimização simultânea da seleção de atributos e dos
+hiperparâmetros do modelo, explorando a interdependência entre essas etapas. O
+---
+37
+Os dois módulos foram separados por uma razão prática a LSTM trabalha sobre
+janelas de séries temporais e produz valores contínuos de concentração, enquanto o
+XGBoostoperasobrevetoresdeatributosdedimensãofixaeclassificaentrecategorias
+discretas. A interface entre eles é definida pela etapa de engenharia de atributos,
+descrita na Seção 3.6. Espera-se que a inclusão de atributos temporais eleve o F1-
+macro em relação ao baseline sem LSTM.
+3.2 DESENHO METODOLÓGICO
+A pesquisa é de natureza aplicada e quantitativa, com abordagem experimental
+baseada na construção e avaliação de modelos computacionais. O desenvolvimento
+segue a metodologia para mineração de dados: CRISP-DM, com iterações entre as
+etapas de preparação de dados, modelagem e avaliação.
+3.3 BASES DE DADOS E DEFINIÇÃO DO PROBLEMA
+O estudo adota dois conjuntos de dados públicos, selecionados pela comple-
+mentaridade que oferecem aos dois módulos da arquitetura proposta.
+Para o módulo de classificação, será utilizada a base compilada por Wu et al.
+(2021) a partir do dataset IEC 60599, disponibilizada pelos autores como material su-
+plementar. O conjunto contém 430 amostras distribuídas em sete categorias: seis tipos
+de falha (PD, D1, D2, T1, T2 e T3) e uma classe normal. Os atributos primários são as
+concentrações dos gases H , CH , C H , C H e C H . A distribuição é desbalanceada:
+2 4 2 2 2 4 2 6
+as classes T2 e T3 concentram cerca de 40% das amostras, enquanto PD e D1 juntas
+representam menos de 15%. Esse desequilíbrio será tratado conforme descrito na
+Seção 3.4.
+Para o módulo de previsão temporal, será utilizada a base de séries temporais
+de DGA disponibilizada por Wang, Littler e Liu (2023), que contém medições longitudi-
+nais de múltiplos transformadores com intervalos irregulares. Caso a disponibilidade
+dessa base não seja confirmada até o início da fase experimental, a alternativa consi-
+derada será as séries sintéticas geradas por simulação de Monte Carlo com base nos
+parâmetros estatísticos reportados por Ali et al. (2023), estratégia adotada em estudos
+similares quando dados longitudinais rotulados são escassos.
+Oproblemaéformuladoemduastarefas.Aprimeiraéderegressãomultivariada:
+dado um histórico de w passos temporais das concentrações dos gases, estimar as
+concentrações no instante t+h. A segunda é de classificação multiclasse: dado um
+vetor de atributos derivado de medições observadas e previstas, determinar a classe
+operacional do transformador.
+---
+41
+atributos, algo indisponível em abordagens puramente estáticas.
+A relevância efetiva de cada grupo será avaliada pelo IGA e por análise SHAP
+sobre o modelo final, verificando empiricamente se os atributos temporais contribuem
+para a classificação ou introduzem ruído. A análise SHAP (SHapley Additive exPlanati-
+ons) é uma técnica de interpretabilidade baseada na teoria dos jogos cooperativos que
+atribui a cada atributo uma pontuação de importância para cada predição individual do
+modelo. Diferentemente de métricas globais de importância, o SHAP permite identificar
+quaisatributosmaisinfluenciaramcadadecisãodeclassificação,possibilitandoverificar
+empiricamenteseosatributostemporaisdoGrupo3,derivadosdasprevisõesdaLSTM,
+contribuem de forma consistente para o diagnóstico ou introduzem ruído no vetor de
+entrada.
+3.7 SELEÇÃO DE ATRIBUTOS E OTIMIZAÇÃO COM IGA
+No IGA, cada indivíduo é codificado como um vetor que combina uma parte
+binária e uma parte contínua. A parte binária representa a máscara de seleção de
+atributos: o valor 1 indica que o atributo está incluído no modelo, e o valor 0 indica que
+está excluído. A parte contínua codifica os hiperparâmetros do XGBoost. Os hiperparâ-
+metros a serem otimizados e seus respectivos espaços de busca serão definidos com
+base nos intervalos utilizados por Wu et al. (2021) no mesmo domínio de aplicação,
+podendo ser ajustados após experimentos preliminares caso o comportamento dos
+dados justifique uma exploração diferente.
+A população inicial conterá 50 indivíduos, valor adotado por Wu et al. (2021)
+e considerado adequado para o tamanho do espaço de busca deste problema. Os
+genes correspondentes às razões IEC 60599 serão inicializados com probabilidade
+0,8 de ativação, refletindo o poder discriminativo já documentado para esses atributos.
+Os demais genes serão inicializados aleatoriamente com probabilidade 0,5. Essa
+inicialização heurística, que diferencia o IGA do GA convencional, reduz o número
+de gerações necessárias para a convergência, conforme demonstrado por Wu et al.
+(2021).
+A função de aptidão será o F1-score macro obtido por validação cruzada walk-
+forward com 5 dobras sobre o conjunto de treinamento. Quando a diversidade da
+população cair abaixo de um limiar δ, medido pelo desvio padrão das aptidões, a taxa
+de cruzamento será reduzida e a taxa de mutação será aumentada para evitar conver-
+gência prematura. O critério de parada adotado é de 100 gerações, valor estabelecido
+por Wu et al. (2021), ou ausência de melhoria por 20 gerações consecutivas, o que
+ocorrer primeiro.
+O principal custo computacional está nas avaliações de aptidão: com 50 indi-
+---
+43
+As comparações serão feitas contra quatro referências: o Triângulo de Duval
+e o Método de Rogers como baselines tradicionais; o XGBoost com hiperparâmetros
+padrão e sem seleção de atributos, para isolar a contribuição do IGA; o XGBoost com
+IGA mas sem os atributos temporais, para isolar a contribuição do módulo LSTM; e a
+reprodução do modelo de Wu et al. (2021) sobre os mesmos dados. Esse protocolo
+ablativo permitirá quantificar a contribuição independente de cada componente da
+arquitetura proposta.
+3.10 REPRODUTIBILIDADE E IMPLEMENTAÇÃO
+A implementação será feita em Python com as seguintes bibliotecas: Tensor-
+Flow/Keras para o módulo LSTM, XGBoost, scikit-learn para pré-processamento e
+validação cruzada, e DEAP como framework para o algoritmo evolutivo. As versões
+específicas de cada biblioteca serão fixadas e documentadas ao início da fase expe-
+rimental, garantindo que o ambiente de execução seja reproduzível. O código-fonte
+será disponibilizado em repositório público no GitHub, com controle de versão via Git e
+sementesaleatóriasfixadas.Umarquivorequirements.txtseráfornecidoparafacilitar
+a reprodução do ambiente.
+3.11 LIMITAÇÕES METODOLÓGICAS
+A principal limitação da metodologia está na heterogeneidade entre as bases de
+dados utilizadas. Como o módulo LSTM e o módulo de classificação serão treinados
+sobre conjuntos distintos, existe um desalinhamento de distribuição que a engenharia
+de atributos mitiga, mas não elimina completamente. Esse problema só seria resolvido
+com um único dataset longitudinal rotulado de larga escala, que atualmente não existe
+no domínio público para DGA.
+Uma segunda limitação diz respeito à qualidade das previsões do módulo
+LSTM. Erros sistemáticos de previsão para certas classes de falha podem degradar o
+desempenho do classificador de forma assimétrica. O estudo de componentes, que
+comparará o modelo com e sem os atributos temporais, permitirá quantificar esse
+impacto. Se os atributos temporais introduzirem ruído sem ganho discriminativo, a
+arquitetura terá flexibilidade para operar sem eles, o que será avaliado durante a fase
+experimental.
+Uma terceira limitação diz respeito à disponibilidade da base de dados para o
+módulo de previsão temporal. Caso a base de séries temporais de DGA de (WANG;
+LITTLER; LIU, 2023) não esteja acessível até o início da fase experimental, o módulo
+LSTM será treinado sobre dados sintéticos gerados por simulação de Monte Carlo
+com base nos parâmetros estatísticos reportados por (ALI et al., 2023). Embora essa

@@ -24,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from imblearn.over_sampling import SMOTE
 from sklearn.metrics import (
     accuracy_score,
     classification_report,
@@ -75,6 +76,42 @@ HPARAMS_DEFAULT = {
 }
 
 
+class CustomSMOTE(SMOTE):
+    """SMOTE customizado para a Trilha B (9 features).
+    Aplica SMOTE apenas nos 5 gases brutos e recalcula as 4 razões IEC.
+    """
+    def __init__(self, scaler_path, **kwargs):
+        super().__init__(**kwargs)
+        self.scaler_path = scaler_path
+        with open(scaler_path, "rb") as f:
+            self.scaler = pickle.load(f)
+
+    def _fit_resample(self, X, y):
+        # 1. SMOTE apenas nas 5 primeiras colunas
+        X_gases = X[:, :5]
+        X_res, y_res = super()._fit_resample(X_gases, y)
+        
+        # 2. Desfazer normalização (o scaler foi ajustado para 9 features)
+        X_dummy = np.zeros((X_res.shape[0], 9))
+        X_dummy[:, :5] = X_res
+        
+        minmax = self.scaler.named_steps["scaler"]
+        X_raw = minmax.inverse_transform(X_dummy)
+        X_raw = np.expm1(X_raw)
+        
+        # 3. Recalcular razões com gases brutos
+        # [H2, CH4, C2H6, C2H4, C2H2] = [0, 1, 2, 3, 4]
+        eps = 1e-9
+        X_raw[:, 5] = X_raw[:, 1] / np.where(X_raw[:, 0] > 0, X_raw[:, 0], eps)
+        X_raw[:, 6] = X_raw[:, 4] / np.where(X_raw[:, 3] > 0, X_raw[:, 3], eps)
+        X_raw[:, 7] = X_raw[:, 3] / np.where(X_raw[:, 2] > 0, X_raw[:, 2], eps)
+        X_raw[:, 8] = X_raw[:, 4] / np.where(X_raw[:, 1] > 0, X_raw[:, 1], eps)
+        
+        # 4. Refazer normalização completa
+        X_final = self.scaler.transform(X_raw)
+        return X_final.astype(np.float32), y_res
+
+
 # ---------------------------------------------------------------------------
 # 1. Carga de dados
 # ---------------------------------------------------------------------------
@@ -104,8 +141,7 @@ def carregar_dados() -> tuple:
     X_test, y_test : np.ndarray
         Teste original (295 × 9).
     """
-    df_train_orig = _carregar_csv("china_features_train.csv")
-    df_train_sm = _carregar_csv("china_features_train_smote.csv")
+    df_train = _carregar_csv("china_features_train.csv")
     df_val   = _carregar_csv("china_features_val.csv")
     df_test  = _carregar_csv("china_features_test.csv")
 
@@ -114,21 +150,20 @@ def carregar_dados() -> tuple:
         y = np.array([LABEL_MAP_B[v] for v in df["fault_type"]], dtype=np.int32)
         return X, y
 
-    X_train_orig, y_train_orig = _separar(df_train_orig)
-    X_train_sm, y_train_sm = _separar(df_train_sm)
+    X_train, y_train = _separar(df_train)
     X_val,   y_val   = _separar(df_val)
     X_test,  y_test  = _separar(df_test)
 
     logger.info(
-        "Track B — treino orig: %s | treino SMOTE: %s | val: %s | teste: %s",
-        X_train_orig.shape, X_train_sm.shape, X_val.shape, X_test.shape,
+        "Track B — treino: %s | val: %s | teste: %s",
+        X_train.shape, X_val.shape, X_test.shape,
     )
     logger.info(
-        "Distribuição treino (SMOTE): %s",
+        "Distribuição treino orig: %s",
         {LABEL_MAP_B_INV[k]: int(v) for k, v in
-         zip(*np.unique(y_train_sm, return_counts=True))},
+         zip(*np.unique(y_train, return_counts=True))},
     )
-    return X_train_orig, y_train_orig, X_train_sm, y_train_sm, X_val, y_val, X_test, y_test
+    return X_train, y_train, X_val, y_val, X_test, y_test
 
 
 # ---------------------------------------------------------------------------
@@ -216,19 +251,29 @@ def main() -> dict:
     classes = list(LABEL_MAP_B.keys())
 
     # 1. Carrega dados
-    X_train_orig, y_train_orig, X_train_sm, y_train_sm, X_val, y_val, X_test, y_test = carregar_dados()
+    X_train, y_train, X_val, y_val, X_test, y_test = carregar_dados()
+
+    scaler_path = DATA_PROCESSED / "china_feature_scaler.pkl"
+    custom_smote = CustomSMOTE(scaler_path=scaler_path, random_state=RANDOM_SEED, k_neighbors=5)
 
     # -------------------------------------------------------------------
     # Experimento C3 — IGA-XGBoost (otimizado)
     # -------------------------------------------------------------------
     logger.info("Executando IGA (Track B)...")
-    iga = IGA(track=TRACK, X_train=X_train_orig, y_train=y_train_orig, seed=RANDOM_SEED)
+    iga = IGA(
+        track=TRACK, X_train=X_train, y_train=y_train, seed=RANDOM_SEED,
+        smote_sampler=custom_smote
+    )
     melhor_crom = iga.evoluir()
 
     features_ativas, hparams_iga = decodificar(melhor_crom, TRACK)
     features_idx_iga = [FEATURES_TRACK_B.index(f) for f in features_ativas]
 
     logger.info("Treinando modelo final (C3 — IGA)...")
+    
+    # SMOTE apenas no final
+    X_train_sm, y_train_sm = custom_smote.fit_resample(X_train, y_train)
+    
     modelo_iga = _treinar_xgboost(
         X_train_sm[:, features_idx_iga], y_train_sm, hparams_iga, RANDOM_SEED,
     )
