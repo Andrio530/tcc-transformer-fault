@@ -24,6 +24,8 @@ from pathlib import Path
 import numpy as np
 from sklearn.model_selection import StratifiedKFold, cross_val_score
 from xgboost import XGBClassifier
+from imblearn.pipeline import Pipeline as ImbPipeline
+from imblearn.over_sampling import SMOTE
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -91,12 +93,16 @@ class IGA:
         X_train: np.ndarray,
         y_train: np.ndarray,
         seed: int = RANDOM_SEED,
+        usar_smote: bool = True,
+        smote_k_neighbors: int = 5,
     ) -> None:
         self.track = track
         self.X_train = X_train
         self.y_train = y_train
         self.seed = seed
         self.rng = np.random.default_rng(seed)
+        self.usar_smote = usar_smote
+        self.smote_k_neighbors = smote_k_neighbors
 
         self.features, _ = _specs_do_track(track)
         self.n_features = len(self.features)
@@ -127,7 +133,7 @@ class IGA:
         # n_jobs=1 no XGBClassifier + n_jobs=-1 no cross_val_score:
         # os N_FOLDS_FITNESS folds rodam em paralelo em cores separados.
         # Usar n_jobs=-1 em ambos causaria oversubscription de threads.
-        modelo = XGBClassifier(
+        clf = XGBClassifier(
             **hparams,
             tree_method="hist",
             eval_metric="mlogloss",
@@ -136,10 +142,18 @@ class IGA:
             verbosity=0,
         )
 
+        if self.usar_smote:
+            pipeline = ImbPipeline([
+                ("smote", SMOTE(random_state=self.seed, k_neighbors=self.smote_k_neighbors)),
+                ("clf", clf),
+            ])
+        else:
+            pipeline = clf
+
         cv = StratifiedKFold(n_splits=N_FOLDS_FITNESS, shuffle=True, random_state=self.seed)
         try:
             scores = cross_val_score(
-                modelo, X_sub, self.y_train,
+                pipeline, X_sub, self.y_train,
                 cv=cv, scoring="f1_macro", n_jobs=-1,  # folds em paralelo
             )
             return float(np.clip(scores.mean(), 0.0, 1.0))

@@ -104,7 +104,8 @@ def carregar_dados() -> tuple:
     X_test, y_test : np.ndarray
         Teste original (295 × 9).
     """
-    df_train = _carregar_csv("china_features_train_smote.csv")
+    df_train_orig = _carregar_csv("china_features_train.csv")
+    df_train_sm = _carregar_csv("china_features_train_smote.csv")
     df_val   = _carregar_csv("china_features_val.csv")
     df_test  = _carregar_csv("china_features_test.csv")
 
@@ -113,20 +114,21 @@ def carregar_dados() -> tuple:
         y = np.array([LABEL_MAP_B[v] for v in df["fault_type"]], dtype=np.int32)
         return X, y
 
-    X_train, y_train = _separar(df_train)
+    X_train_orig, y_train_orig = _separar(df_train_orig)
+    X_train_sm, y_train_sm = _separar(df_train_sm)
     X_val,   y_val   = _separar(df_val)
     X_test,  y_test  = _separar(df_test)
 
     logger.info(
-        "Track B — treino SMOTE: %s | val: %s | teste: %s",
-        X_train.shape, X_val.shape, X_test.shape,
+        "Track B — treino orig: %s | treino SMOTE: %s | val: %s | teste: %s",
+        X_train_orig.shape, X_train_sm.shape, X_val.shape, X_test.shape,
     )
     logger.info(
-        "Distribuição treino: %s",
+        "Distribuição treino (SMOTE): %s",
         {LABEL_MAP_B_INV[k]: int(v) for k, v in
-         zip(*np.unique(y_train, return_counts=True))},
+         zip(*np.unique(y_train_sm, return_counts=True))},
     )
-    return X_train, y_train, X_val, y_val, X_test, y_test
+    return X_train_orig, y_train_orig, X_train_sm, y_train_sm, X_val, y_val, X_test, y_test
 
 
 # ---------------------------------------------------------------------------
@@ -214,13 +216,13 @@ def main() -> dict:
     classes = list(LABEL_MAP_B.keys())
 
     # 1. Carrega dados
-    X_train, y_train, X_val, y_val, X_test, y_test = carregar_dados()
+    X_train_orig, y_train_orig, X_train_sm, y_train_sm, X_val, y_val, X_test, y_test = carregar_dados()
 
     # -------------------------------------------------------------------
     # Experimento C3 — IGA-XGBoost (otimizado)
     # -------------------------------------------------------------------
     logger.info("Executando IGA (Track B)...")
-    iga = IGA(track=TRACK, X_train=X_train, y_train=y_train, seed=RANDOM_SEED)
+    iga = IGA(track=TRACK, X_train=X_train_orig, y_train=y_train_orig, seed=RANDOM_SEED)
     melhor_crom = iga.evoluir()
 
     features_ativas, hparams_iga = decodificar(melhor_crom, TRACK)
@@ -228,14 +230,14 @@ def main() -> dict:
 
     logger.info("Treinando modelo final (C3 — IGA)...")
     modelo_iga = _treinar_xgboost(
-        X_train[:, features_idx_iga], y_train, hparams_iga, RANDOM_SEED,
+        X_train_sm[:, features_idx_iga], y_train_sm, hparams_iga, RANDOM_SEED,
     )
 
     metricas_c3_val  = _avaliar_modelo(modelo_iga, X_val[:, features_idx_iga],
                                        y_val, classes)
     metricas_c3_test = _avaliar_modelo(modelo_iga, X_test[:, features_idx_iga],
                                        y_test, classes)
-    multiseed_c3 = _avaliar_multi_seed(X_train, y_train, X_test, y_test,
+    multiseed_c3 = _avaliar_multi_seed(X_train_sm, y_train_sm, X_test, y_test,
                                        hparams_iga, features_idx_iga, classes)
 
     logger.info(
@@ -250,10 +252,10 @@ def main() -> dict:
     # -------------------------------------------------------------------
     logger.info("Treinando modelo default (C4 — sem IGA)...")
     todas_features_idx = list(range(len(FEATURES_TRACK_B)))
-    modelo_default = _treinar_xgboost(X_train, y_train, HPARAMS_DEFAULT, RANDOM_SEED)
+    modelo_default = _treinar_xgboost(X_train_sm, y_train_sm, HPARAMS_DEFAULT, RANDOM_SEED)
     metricas_c4_val  = _avaliar_modelo(modelo_default, X_val, y_val, classes)
     metricas_c4_test = _avaliar_modelo(modelo_default, X_test, y_test, classes)
-    multiseed_c4 = _avaliar_multi_seed(X_train, y_train, X_test, y_test,
+    multiseed_c4 = _avaliar_multi_seed(X_train_sm, y_train_sm, X_test, y_test,
                                        HPARAMS_DEFAULT, todas_features_idx, classes)
 
     logger.info(

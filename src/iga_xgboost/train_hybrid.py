@@ -243,20 +243,21 @@ def main() -> dict:
     # 1. Carrega dados
     X_train, y_train, X_val, y_val, X_test, y_test = carregar_dados()
 
-    # 2. SMOTE
-    X_train_sm, y_train_sm = aplicar_smote(X_train, y_train)
-
     # -------------------------------------------------------------------
     # Experimento C1 — IGA-XGBoost (otimizado)
     # -------------------------------------------------------------------
     logger.info("Executando IGA (Track A)...")
-    iga = IGA(track=TRACK, X_train=X_train_sm, y_train=y_train_sm, seed=RANDOM_SEED)
+    iga = IGA(track=TRACK, X_train=X_train, y_train=y_train, seed=RANDOM_SEED)
     melhor_crom = iga.evoluir()
 
     features_ativas, hparams_iga = decodificar(melhor_crom, TRACK)
     features_idx_iga = [FEATURES_TRACK_A.index(f) for f in features_ativas]
 
     logger.info("Treinando modelo final (C1 — IGA)...")
+    
+    # 2. SMOTE para treinar o modelo final e os multi-seeds
+    X_train_sm, y_train_sm = aplicar_smote(X_train, y_train)
+    
     modelo_iga = _treinar_xgboost(
         X_train_sm[:, features_idx_iga], y_train_sm, hparams_iga, RANDOM_SEED,
     )
