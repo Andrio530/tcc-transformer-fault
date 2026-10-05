@@ -180,25 +180,52 @@ def prever_gases_futuros(
 # ---------------------------------------------------------------------------
 
 def calcular_razoes(snapshot: np.ndarray) -> dict[str, float]:
-    """Calcula razões físicas dos gases Katser.
+    """Calcula razões físicas e features de soma dos gases Katser.
 
-    Gases: [H2, CO, C2H4, C2H2] → índices [0, 1, 2, 3]
+    Gases disponíveis: [H2, CO, C2H4, C2H2] → índices [0, 1, 2, 3]
+    Nota: CH4 e C2H6 não estão disponíveis nesta base — TH e TH1 completos
+    não podem ser calculados.
 
     Razões calculadas:
-      C2H2/C2H4 — principal razão IEC 60599 para Katser (discrimina D vs T)
-      H2/C2H2   — sensibilidade a descargas parciais
-      CO/C2H4   — degradação de celulose (CO) vs pirólise do óleo (C2H4)
+      C2H2/C2H4     — razão IEC 60599: discrimina descarga elétrica (alto)
+                      vs. falha térmica (baixo). Fonte: IEC 60599, Rogers.
+      H2/C2H2       — adaptação metodológica para esta base: discrimina PD
+                      (H2 elevado, C2H2 baixo → valor alto) vs. arco de alta
+                      energia (C2H2 elevado → valor baixo). Declarada como
+                      adaptação pois CH4 não está disponível para usar a razão
+                      padrão CH4/H2. Não é razão padronizada nos métodos
+                      clássicos; incluída pela lógica física defensável.
+
+    Feature de soma removida:
+      CO/C2H4 foi removida — não possui fundamentação em nenhum método
+      clássico de DGA (IEC 60599, Rogers, Doernenburg, Wu et al. 2021).
+      CO e C2H4 são produzidos por mecanismos independentes (decomposição
+      de celulose vs. pirólise do óleo mineral) sem relação proporcional
+      definida na literatura.
+
+    Features de soma (versão parcial de TH, adaptada aos gases disponíveis):
+      TH_katser           = C2H4 + C2H2  (sem CH4 — ausente na base Katser)
+      ratio_C2H2_TH_katser = C2H2 / TH_katser
+      ratio_C2H4_TH_katser = C2H4 / TH_katser
     """
-    H2, CO, C2H4, C2H2 = snapshot
+    H2, CO, C2H4, C2H2 = snapshot  # CO mantido no snapshot (Grupo 1), não em razões
 
     def razao_segura(num: float, den: float) -> float:
         """Retorna num/den; retorna 0.0 se denominador ≤ 0 (evita inf/NaN)."""
         return float(num / den) if den > 0 else 0.0
 
+    # TH parcial — soma dos hidrocarbonetos combustíveis disponíveis
+    TH_katser = C2H4 + C2H2
+
     return {
-        "ratio_C2H2_C2H4": razao_segura(C2H2, C2H4),
-        "ratio_H2_C2H2":   razao_segura(H2, C2H2),
-        "ratio_CO_C2H4":   razao_segura(CO, C2H4),
+        # --- Razão IEC 60599 ---
+        "ratio_C2H2_C2H4":      razao_segura(C2H2, C2H4),
+        # --- Adaptação metodológica (declarada no TCC) ---
+        "ratio_H2_C2H2":        razao_segura(H2, C2H2),
+        # --- TH parcial e percentuais relativos ---
+        "TH_katser":            TH_katser,
+        "ratio_C2H2_TH_katser": razao_segura(C2H2, TH_katser),
+        "ratio_C2H4_TH_katser": razao_segura(C2H4, TH_katser),
     }
 
 

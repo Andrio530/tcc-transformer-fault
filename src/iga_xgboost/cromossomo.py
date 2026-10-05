@@ -37,8 +37,9 @@ N_HPARAMS: int = len(HPARAM_SPECS)
 FEATURES_TRACK_A: list[str] = [
     # Grupo 1 — Snapshot dos gases observados (Katser)
     "obs_H2", "obs_CO", "obs_C2H4", "obs_C2H2",
-    # Grupo 2 — Razões físicas calculáveis com 4 gases do Katser
-    "ratio_C2H2_C2H4", "ratio_H2_C2H2", "ratio_CO_C2H4",
+    # Grupo 2 — Razões físicas calculáveis com 4 gases do Katser + TH
+    "ratio_C2H2_C2H4", "ratio_H2_C2H2", 
+    "TH_katser", "ratio_C2H2_TH_katser", "ratio_C2H4_TH_katser",
     # Grupo 3 — Previsões LSTM (h=14 passos → 7 dias)
     "lstm_h14_H2", "lstm_h14_CO", "lstm_h14_C2H4", "lstm_h14_C2H2",
     # Grupo 3 — Previsões LSTM (h=28 passos → 14 dias)
@@ -48,8 +49,12 @@ FEATURES_TRACK_A: list[str] = [
 FEATURES_TRACK_B: list[str] = [
     # Grupo 1 — Snapshot dos 5 gases (base chinesa)
     "H2", "CH4", "C2H6", "C2H4", "C2H2",
-    # Grupo 2 — 4 razões IEC 60599 completas
-    "ratio_CH4_H2", "ratio_C2H2_C2H4", "ratio_C2H4_C2H6", "ratio_C2H2_CH4",
+    # Grupo 2 — Razões (IEC + Doernenburg + Wu et al.)
+    "ratio_CH4_H2", "ratio_C2H2_C2H4", "ratio_C2H4_C2H6", "ratio_C2H2_CH4", "ratio_C2H2_C2H6",
+    # Grupo 2B — Somas e percentuais (Wu et al. Tabela 1)
+    "TH", "TH1",
+    "ratio_CH4_TH", "ratio_C2H4_TH", "ratio_C2H2_TH",
+    "ratio_CH4_TH1", "ratio_C2H6_TH1", "ratio_C2H4_TH1", "ratio_C2H2_TH1",
 ]
 
 FEATURES_TRACK_WU: list[str] = [
@@ -63,10 +68,13 @@ FEATURES_TRACK_WU: list[str] = [
 
 # Features de razão IEC — recebem probabilidade maior de ativação na inicialização
 _RAZOES_IEC_A: frozenset[str] = frozenset({
-    "ratio_C2H2_C2H4", "ratio_H2_C2H2", "ratio_CO_C2H4",
+    "ratio_C2H2_C2H4", "ratio_H2_C2H2", 
+    "ratio_C2H2_TH_katser", "ratio_C2H4_TH_katser"
 })
 _RAZOES_IEC_B: frozenset[str] = frozenset({
-    "ratio_CH4_H2", "ratio_C2H2_C2H4", "ratio_C2H4_C2H6", "ratio_C2H2_CH4",
+    "ratio_CH4_H2", "ratio_C2H2_C2H4", "ratio_C2H4_C2H6", "ratio_C2H2_CH4", "ratio_C2H2_C2H6",
+    "ratio_CH4_TH", "ratio_C2H4_TH", "ratio_C2H2_TH",
+    "ratio_CH4_TH1", "ratio_C2H6_TH1", "ratio_C2H4_TH1", "ratio_C2H2_TH1"
 })
 _RAZOES_IEC_WU: frozenset[str] = frozenset({
     "ratio_CH4_H2", "ratio_C2H4_C2H6", "ratio_C2H2_C2H4", "ratio_C2H2_C2H6",

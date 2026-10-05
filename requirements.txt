@@ -1,5 +1,5 @@
 # Fixado conforme Seção 3.10 (Reprodutibilidade e Implementação) do TCC I
-tensorflow==2.16.1
+tensorflow
 xgboost==2.0.3
 scikit-learn==1.4.2
 imbalanced-learn==0.12.3

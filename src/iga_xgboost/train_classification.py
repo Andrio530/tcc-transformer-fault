@@ -91,21 +91,44 @@ class CustomSMOTE(SMOTE):
         X_gases = X[:, :5]
         X_res, y_res = super()._fit_resample(X_gases, y)
         
-        # 2. Desfazer normalização (o scaler foi ajustado para 9 features)
-        X_dummy = np.zeros((X_res.shape[0], 9))
+        # 2. Desfazer normalização (o scaler foi ajustado para 19 features)
+        X_dummy = np.zeros((X_res.shape[0], 19))
         X_dummy[:, :5] = X_res
         
         minmax = self.scaler.named_steps["scaler"]
         X_raw = minmax.inverse_transform(X_dummy)
         X_raw = np.expm1(X_raw)
         
-        # 3. Recalcular razões com gases brutos
+        # 3. Recalcular todas as 14 features derivadas
         # [H2, CH4, C2H6, C2H4, C2H2] = [0, 1, 2, 3, 4]
-        eps = 1e-9
-        X_raw[:, 5] = X_raw[:, 1] / np.where(X_raw[:, 0] > 0, X_raw[:, 0], eps)
-        X_raw[:, 6] = X_raw[:, 4] / np.where(X_raw[:, 3] > 0, X_raw[:, 3], eps)
-        X_raw[:, 7] = X_raw[:, 3] / np.where(X_raw[:, 2] > 0, X_raw[:, 2], eps)
-        X_raw[:, 8] = X_raw[:, 4] / np.where(X_raw[:, 1] > 0, X_raw[:, 1], eps)
+        H2, CH4, C2H6, C2H4, C2H2 = X_raw[:, 0], X_raw[:, 1], X_raw[:, 2], X_raw[:, 3], X_raw[:, 4]
+        
+        def razao(n, d):
+            return np.where(d > 0, n / d, 0.0)
+            
+        # Ratios IEC + Doernenburg + Wu
+        X_raw[:, 5] = razao(CH4, H2)
+        X_raw[:, 6] = razao(C2H2, C2H4)
+        X_raw[:, 7] = razao(C2H4, C2H6)
+        X_raw[:, 8] = razao(C2H2, CH4)
+        X_raw[:, 9] = razao(C2H2, C2H6)
+        
+        # Somas TH e TH1
+        TH = CH4 + C2H4 + C2H2
+        TH1 = TH + C2H6
+        X_raw[:, 10] = TH
+        X_raw[:, 11] = TH1
+        
+        # Ratios TH
+        X_raw[:, 12] = razao(CH4, TH)
+        X_raw[:, 13] = razao(C2H4, TH)
+        X_raw[:, 14] = razao(C2H2, TH)
+        
+        # Ratios TH1
+        X_raw[:, 15] = razao(CH4, TH1)
+        X_raw[:, 16] = razao(C2H6, TH1)
+        X_raw[:, 17] = razao(C2H4, TH1)
+        X_raw[:, 18] = razao(C2H2, TH1)
         
         # 4. Refazer normalização completa
         X_final = self.scaler.transform(X_raw)

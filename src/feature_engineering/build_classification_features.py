@@ -59,13 +59,18 @@ logger = logging.getLogger(__name__)
 # Ordem dos gases: [H2, CH4, C2H6, C2H4, C2H2] → índices [0, 1, 2, 3, 4]
 _IDX = {gas: i for i, gas in enumerate(CLASSIFICATION_GASES)}
 
-# Razões IEC 60599 completas disponíveis para os 5 gases da base chinesa
+# Razões de gases — base de classificação (5 gases disponíveis)
+# Fontes: IEC 60599, Rogers (1975), Doernenburg (IEEE), Wu et al. (2021).
 # Formato: (nome_coluna, numerador_gas, denominador_gas)
-RAZOES_IEC = [
+RAZOES_GASES = [
+    # --- IEC 60599 / Rogers ---
     ("ratio_CH4_H2",    "CH4",  "H2"),
     ("ratio_C2H2_C2H4", "C2H2", "C2H4"),
     ("ratio_C2H4_C2H6", "C2H4", "C2H6"),
+    # --- Doernenburg ---
     ("ratio_C2H2_CH4",  "C2H2", "CH4"),
+    # --- Wu et al. (2021) Tabela 1 — inverso do Doernenburg C2H6/C2H2 ---
+    ("ratio_C2H2_C2H6", "C2H2", "C2H6"),
 ]
 
 
@@ -107,12 +112,13 @@ def carregar_splits() -> dict[str, pd.DataFrame]:
 
 
 # ---------------------------------------------------------------------------
-# 2. Grupo 2 — Razões IEC 60599
+# 2. Grupo 2 — Razões de gases (IEC 60599 + Doernenburg + Wu et al.)
 # ---------------------------------------------------------------------------
 
-def calcular_razoes_iec(df: pd.DataFrame) -> pd.DataFrame:
-    """Calcula as 4 razões IEC 60599 e retorna DataFrame com colunas novas.
+def calcular_razoes_gases(df: pd.DataFrame) -> pd.DataFrame:
+    """Calcula as 5 razões de gases e retorna DataFrame com colunas novas.
 
+    Fontes: IEC 60599, Rogers (1975), Doernenburg (IEEE), Wu et al. (2021).
     Divisão segura: se o denominador for 0 (ou NaN), a razão vale 0.0.
     Não altera os valores originais dos gases (operação sobre cópia).
 
@@ -127,7 +133,7 @@ def calcular_razoes_iec(df: pd.DataFrame) -> pd.DataFrame:
         DataFrame apenas com as colunas de razões (sem gases brutos).
     """
     razoes = {}
-    for nome_col, num_gas, den_gas in RAZOES_IEC:
+    for nome_col, num_gas, den_gas in RAZOES_GASES:
         num = df[num_gas].values.astype(float)
         den = df[den_gas].values.astype(float)
         # Evita inf e NaN: razão = 0 quando denominador ≤ 0
@@ -138,18 +144,74 @@ def calcular_razoes_iec(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# 3. Montagem do vetor de features (Grupos 1 + 2)
+# 3. Grupo 2B — Features TH / TH1 (Wu et al. 2021, Tabela 1)
+# ---------------------------------------------------------------------------
+
+def calcular_th_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Calcula TH, TH1 e seus percentuais relativos (Wu et al. 2021, Tabela 1).
+
+    TH  = CH4 + C2H4 + C2H2        — gases do Triângulo de Duval
+    TH1 = CH4 + C2H4 + C2H2 + C2H6 — todos os hidrocarbonetos combustíveis
+
+    Os percentuais X/TH e X/TH1 são equivalentes às coordenadas normalizadas
+    do Triângulo de Duval (CH4/TH, C2H4/TH, C2H2/TH). Quando TH ou TH1 é
+    zero, os percentuais valem 0.0 (divisão segura).
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        DataFrame com colunas dos 5 gases em PPM.
+
+    Returns
+    -------
+    df_th : pd.DataFrame
+        DataFrame com TH, TH1 e os 7 percentuais relativos.
+    """
+    th_features = {}
+
+    # --- Somas ---
+    TH  = df["CH4"].values.astype(float) + df["C2H4"].values.astype(float) + df["C2H2"].values.astype(float)
+    TH1 = TH + df["C2H6"].values.astype(float)
+
+    th_features["TH"]  = TH
+    th_features["TH1"] = TH1
+
+    # --- Percentuais relativos a TH (Triângulo de Duval) ---
+    for gas in ["CH4", "C2H4", "C2H2"]:
+        col = f"ratio_{gas}_TH"
+        num = df[gas].values.astype(float)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            th_features[col] = np.where(TH > 0, num / TH, 0.0)
+
+    # --- Percentuais relativos a TH1 ---
+    for gas in ["CH4", "C2H6", "C2H4", "C2H2"]:
+        col = f"ratio_{gas}_TH1"
+        num = df[gas].values.astype(float)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            th_features[col] = np.where(TH1 > 0, num / TH1, 0.0)
+
+    return pd.DataFrame(th_features, index=df.index)
+
+
+# ---------------------------------------------------------------------------
+# 4. Montagem do vetor de features (Grupos 1 + 2 + 2B)
 # ---------------------------------------------------------------------------
 
 def montar_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Combina Grupo 1 (gases brutos) e Grupo 2 (razões IEC) num único DataFrame.
+    """Combina Grupo 1 (gases brutos), Grupo 2 (razões) e Grupo 2B (TH/TH1).
+
+    Grupo 1  — 5 concentrações brutas (H2, CH4, C2H6, C2H4, C2H2)
+    Grupo 2  — 5 razões: IEC 60599 + Doernenburg + Wu et al. (2021)
+    Grupo 2B — 9 features TH/TH1: 2 somas + 7 percentuais relativos
+    Total    — 19 features + label fault_type
 
     O label 'fault_type' é mantido como última coluna.
     """
-    grupo1 = df[CLASSIFICATION_GASES].copy()
-    grupo2 = calcular_razoes_iec(df)
-    label  = df[["fault_type"]].copy()
-    return pd.concat([grupo1, grupo2, label], axis=1)
+    grupo1  = df[CLASSIFICATION_GASES].copy()
+    grupo2  = calcular_razoes_gases(df)
+    grupo2b = calcular_th_features(df)
+    label   = df[["fault_type"]].copy()
+    return pd.concat([grupo1, grupo2, grupo2b, label], axis=1)
 
 
 # ---------------------------------------------------------------------------
@@ -221,7 +283,9 @@ def main() -> None:
     logger.info("=" * 60)
     logger.info("Fase 4B — Engenharia de Atributos (Track B: China)")
     logger.info("Gases: %s", CLASSIFICATION_GASES)
-    logger.info("Razões IEC: %s", [r[0] for r in RAZOES_IEC])
+    logger.info("Razões de gases (%d): %s", len(RAZOES_GASES), [r[0] for r in RAZOES_GASES])
+    logger.info("Features TH/TH1: TH, TH1 + 7 percentuais relativos (Wu et al. 2021)")
+    logger.info("Total features candidatas: %d", len(CLASSIFICATION_GASES) + len(RAZOES_GASES) + 9)
     logger.info("=" * 60)
 
     # 1. Carrega splits da Fase 2

@@ -34,15 +34,26 @@ CLASSIFICATION_GASES = ["H2", "CH4", "C2H6", "C2H4", "C2H2"]
 KATSER_GASES = ["H2", "CO", "C2H4", "C2H2"]
 
 # ---------------------------------------------------------------------------
-# Razões IEC 60599 calculáveis
+# Razões de gases — base de classificação (Track B)
 # ---------------------------------------------------------------------------
+# Fontes: IEC 60599, Rogers (1975), Doernenburg (IEEE), Wu et al. (2021).
 # CO2/CO foi removida: nenhuma das bases tem CO e CO2 simultaneamente.
 # A base de classificação tem CO2 mas não CO; a base Katser tem CO mas não CO2.
-RAZOES_IEC60599 = [
-    "CH4/H2",
-    "C2H2/C2H4",
-    "C2H4/C2H6",
-    "C2H2/CH4",
+RAZOES_CLASSIFICACAO = [
+    "CH4/H2",       # IEC 60599, Rogers
+    "C2H2/C2H4",    # IEC 60599, Rogers
+    "C2H4/C2H6",    # IEC 60599, Rogers
+    "C2H2/CH4",     # Doernenburg
+    "C2H2/C2H6",    # Doernenburg / Wu et al. (2021) — inverso do Doernenburg original
+]
+
+# Features de soma de hidrocarbonetos e percentuais relativos (Wu et al. 2021, Tabela 1)
+# TH  = CH4 + C2H4 + C2H2        (gases do Triângulo de Duval)
+# TH1 = CH4 + C2H4 + C2H2 + C2H6 (todos os hidrocarbonetos combustíveis)
+TH_FEATURES = [
+    "TH", "TH1",
+    "CH4/TH", "C2H4/TH", "C2H2/TH",
+    "CH4/TH1", "C2H6/TH1", "C2H4/TH1", "C2H2/TH1",
 ]
 
 # ---------------------------------------------------------------------------
