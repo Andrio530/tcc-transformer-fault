@@ -68,7 +68,7 @@ HPARAMS_DEFAULT = {
     "n_estimators":     100,
     "max_depth":        6,
     "learning_rate":    0.1,
-    "subsample":        1.0,
+    "subsample":        0.9,
     "colsample_bytree": 1.0,
     "gamma":            0.0,
     "min_child_weight": 1,

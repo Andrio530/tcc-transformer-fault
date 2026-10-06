@@ -107,6 +107,10 @@ class WuCustomSMOTE(SMOTE):
         
         # Inverter minmax e log1p (expm1)
         minmax = self.pipeline.named_steps["scaler"]
+        # NOTA: O inverse_transform usará os min/max das 18 features.
+        # As últimas colunas (zeros) gerarão valores desnormalizados artificiais,
+        # mas isso não é um problema pois elas são completamente sobrescritas pela função
+        # build_wu_features abaixo, recriando as features fisicamente consistentes.
         X_raw_dummy = minmax.inverse_transform(X_dummy)
         X_raw = np.expm1(X_raw_dummy)
         

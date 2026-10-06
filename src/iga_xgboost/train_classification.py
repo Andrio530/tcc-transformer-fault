@@ -6,7 +6,7 @@ Fluxo:
   2. Executa o IGA para encontrar (features ótimas, hiperparâmetros ótimos)
   3. Treina o XGBoost final e avalia no teste (Experimento C3)
   4. Executa o XGBoost com parâmetros default (Experimento C4)
-  5. Aplica os métodos tradicionais Rogers e Duval (T1, T2 do plano)
+  5. Aplica os métodos tradicionais IEC 60599 (razões) e Duval (T1, T2 do plano)
   6. Repete treino final com 5 seeds (média ± desvio-padrão)
   7. Salva todos os resultados
 
@@ -67,7 +67,7 @@ HPARAMS_DEFAULT = {
     "n_estimators":     100,
     "max_depth":        6,
     "learning_rate":    0.1,
-    "subsample":        1.0,
+    "subsample":        0.9,
     "colsample_bytree": 1.0,
     "gamma":            0.0,
     "min_child_weight": 1,
@@ -96,6 +96,10 @@ class CustomSMOTE(SMOTE):
         X_dummy[:, :5] = X_res
         
         minmax = self.scaler.named_steps["scaler"]
+        # NOTA: O inverse_transform usará os min/max das 19 features.
+        # As 14 últimas colunas (zeros) gerarão valores desnormalizados artificiais,
+        # mas isso não é um problema pois elas são completamente sobrescritas abaixo
+        # com os cálculos físicos corretos (razões e somas).
         X_raw = minmax.inverse_transform(X_dummy)
         X_raw = np.expm1(X_raw)
         
@@ -334,9 +338,9 @@ def main() -> dict:
     )
 
     # -------------------------------------------------------------------
-    # Métodos tradicionais T1 (Rogers) e T2 (Duval)
+    # Métodos tradicionais T1 (IEC 60599, razões) e T2 (Duval)
     # -------------------------------------------------------------------
-    logger.info("Avaliando métodos tradicionais (Rogers e Duval)...")
+    logger.info("Avaliando métodos tradicionais (IEC 60599 e Duval)...")
     try:
         tradicionais = avaliar_metodos_tradicionais(
             caminho_csv_teste=DATA_PROCESSED / "classification_test.csv",
@@ -370,8 +374,8 @@ def main() -> dict:
             "test":       metricas_c4_test,
             "multiseed":  multiseed_c4,
         },
-        "T1_Rogers": tradicionais.get("Rogers", {}),
-        "T2_Duval":  tradicionais.get("Duval", {}),
+        "T1_IEC60599": tradicionais.get("IEC60599", {}),
+        "T2_Duval":    tradicionais.get("Duval", {}),
     }
 
     out_metrics = METRICS_DIR / "iga_track_b_results.json"

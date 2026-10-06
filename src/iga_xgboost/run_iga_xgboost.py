@@ -66,11 +66,12 @@ def main() -> None:
         # Resumo comparativo
         c3 = resultados_b["C3_IGA"]["multiseed"]["f1_macro_mean"]
         c4 = resultados_b["C4_default"]["multiseed"]["f1_macro_mean"]
-        rogers = resultados_b.get("T1_Rogers", {}).get("f1_macro", float("nan"))
-        duval  = resultados_b.get("T2_Duval",  {}).get("f1_macro", float("nan"))
+        iec = resultados_b.get("T1_IEC60599", {}).get("somente_falhas", {}).get("f1_macro", float("nan"))
+        duval = resultados_b.get("T2_Duval", {}).get("somente_falhas", {}).get("f1_macro", float("nan"))
         logger.info(
-            "Track B concluído — IGA F1=%.4f | Default F1=%.4f | Rogers F1=%.4f | Duval F1=%.4f",
-            c3, c4, rogers, duval,
+            "Track B concluído — IGA F1=%.4f | Default F1=%.4f | "
+            "IEC60599 F1(falhas)=%.4f | Duval F1(falhas)=%.4f",
+            c3, c4, iec, duval,
         )
 
     logger.info("=" * 60)

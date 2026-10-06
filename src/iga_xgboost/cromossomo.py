@@ -46,6 +46,12 @@ FEATURES_TRACK_A: list[str] = [
     "lstm_h28_H2", "lstm_h28_CO", "lstm_h28_C2H4", "lstm_h28_C2H2",
 ]
 
+# Fase 5.5 — ABLAÇÃO: Track A sem nenhuma feature derivada da LSTM.
+# Mesmas colunas e mesma ordem relativa do FEATURES_TRACK_A, apenas sem o Grupo 3.
+FEATURES_TRACK_A_SEM_LSTM: list[str] = [
+    f for f in FEATURES_TRACK_A if not f.startswith("lstm_")
+]
+
 FEATURES_TRACK_B: list[str] = [
     # Grupo 1 — Snapshot dos 5 gases (base chinesa)
     "H2", "CH4", "C2H6", "C2H4", "C2H2",
@@ -93,11 +99,13 @@ def _specs_do_track(track: str) -> tuple[list[str], frozenset[str]]:
     """Retorna (lista_de_features, set_de_razoes_iec) para o track informado."""
     if track == "A":
         return FEATURES_TRACK_A, _RAZOES_IEC_A
+    if track == "A_SEM_LSTM":
+        return FEATURES_TRACK_A_SEM_LSTM, _RAZOES_IEC_A
     if track == "B":
         return FEATURES_TRACK_B, _RAZOES_IEC_B
     if track == "WU":
         return FEATURES_TRACK_WU, _RAZOES_IEC_WU
-    raise ValueError(f"Track inválido: '{track}'. Use 'A', 'B' ou 'WU'.")
+    raise ValueError(f"Track inválido: '{track}'. Use 'A', 'A_SEM_LSTM', 'B' ou 'WU'.")
 
 
 def cromossomo_len(track: str) -> int:
