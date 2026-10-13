@@ -10,6 +10,10 @@ import pandas as pd
 import shap
 import xgboost as xgb
 from scipy.stats import spearmanr
+try:
+    from statsmodels.nonparametric.smoothers_lowess import lowess
+except ImportError:
+    lowess = None
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -167,10 +171,21 @@ def extract_thresholds(X_unscaled, pred_interactions, feature_names, class_names
         # Para salvar a curva e reportar
         plt.figure(figsize=(6,4))
         plt.scatter(x_vals_f, shap_f, alpha=0.5, s=10)
+        
+        if lowess is not None and len(x_vals_f) > 5:
+            smoothed = lowess(shap_f, x_vals_f, frac=0.3)
+            plt.plot(smoothed[:, 0], smoothed[:, 1], color='red', linewidth=2, label="LOWESS")
+            
         plt.axhline(0, color="k", linestyle="--")
+        
+        if x_vals_f.max() > 100:
+            plt.xlim(0, min(30, x_vals_f.max()))
+            
         plt.title(f"SHAP Main Effect: {feat_name} -> {class_name}")
         plt.xlabel(feat_name)
         plt.ylabel("SHAP Value")
+        if lowess is not None:
+            plt.legend()
         plt.tight_layout()
         plt.savefig(FASE6_FIGURES_DIR / f"fig4_thresh_{feat_name}_{class_name}.png", dpi=300)
         plt.close()
@@ -207,6 +222,10 @@ def main():
         dtest = xgb.DMatrix(X_test_model)
         # SHAP (n_samples, n_classes, n_features+1)
         contribs = booster.predict(dtest, pred_contribs=True)
+        margin = booster.predict(dtest, output_margin=True)
+        
+        assert np.allclose(contribs.sum(axis=-1), margin, atol=1e-4), "Falha na verificação de aditividade do SHAP!"
+        
         # Ignora o bias (última coluna)
         contribs_feats = contribs[:, :, :-1]
         shap_values_seeds.append(contribs_feats)
@@ -221,11 +240,12 @@ def main():
             rho, _ = spearmanr(mean_abs_por_seed[i], mean_abs_por_seed[j])
             rho_matrix[i, j] = rho
             
-    logger.info(f"Média do Spearman Rho entre seeds: {np.mean(rho_matrix):.3f}")
+    rho_mean_real = np.mean(rho_matrix[np.triu_indices(len(SEEDS_AVALIACAO), k=1)])
+    logger.info(f"Média do Spearman Rho entre seeds: {rho_mean_real:.3f}")
     
     # Salvar resultados
     with open(FASE6_METRICS_DIR / "shap_stability.json", "w") as f:
-        json.dump({"spearman_rho_mean": np.mean(rho_matrix)}, f)
+        json.dump({"spearman_rho_mean": float(rho_mean_real)}, f)
 
     # --- Usaremos o modelo da Seed 42 para as análises principais ---
     idx_42 = SEEDS_AVALIACAO.index(42)
@@ -256,7 +276,7 @@ def main():
     # Convertemos o array de teste para dataframe pandas para o SHAP usar os nomes reais
     X_test_df = pd.DataFrame(X_test_unscaled, columns=features_selecionadas)
     
-    for cls_name in ["D1", "D2", "T3"]:
+    for cls_name in class_names:
         c_idx = class_names.index(cls_name)
         plt.figure(figsize=(8, 6))
         # Seleciona o SHAP da classe c_idx (n_samples, n_features)
