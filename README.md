@@ -1,66 +1,45 @@
-# Predição Dinâmica de Falhas em Transformadores
+# Diagnóstico Dinâmico de Falhas em Transformadores
 
-**Repositório Oficial do Trabalho de Conclusão de Curso (TCC) - UNISINOS**
+Trabalho de Conclusão de Curso (TCC) da Unisinos
 
-Este repositório contém a implementação completa do modelo híbrido **LSTM + IGA-XGBoost** para predição proativa e diagnóstico de falhas incipientes em transformadores de potência, utilizando Análise de Gases Dissolvidos (DGA).
+- **Autor** Ândrio Gabriel Epping
+- **Orientadora** Profa. Me. Janaína Conceição Sutil Lemos
 
-**Autor:** Ândrio Gabriel Epping  
-**Orientadora:** Profa. Me. Janaína Conceição Sutil Lemos  
+O projeto investiga o diagnóstico de falhas em transformadores de potência por meio da Análise de Gases Dissolvidos (DGA). Um algoritmo genético imune (IGA) otimiza o classificador XGBoost. Na base temporal, o classificador combina medições observadas, razões entre gases e estimativas de concentração produzidas pela LSTM. Na base de amostras estáticas, usa as concentrações medidas e as razões entre gases.
 
----
+## Bases de dados
 
-## Sobre o Projeto
+- A **base de Katser et al. (2022, arXiv 2211.11013)** reúne 3.000 séries temporais, com medições a cada 12 horas de H₂, CO, C₂H₄ e C₂H₂. O diagnóstico cobre quatro classes (Normal, PD, D1 e T1). A avaliação final usa as 900 séries de teste da base original. [Base temporal](data/external/katser_npp_transformers/)
+- A **compilação de DGA**, obtida do repositório `alan-456/transformer-fault-dataset`, reúne 2.321 amostras antes da deduplicação e cobre sete classes (Normal, PD, D1, D2, T1, T2 e T3). [Planilha de sete classes](data/external/dga_compiled_zh/dataset_2321_7classes.xlsx)
 
-A manutenção preditiva de transformadores de potência é crítica para a segurança e estabilidade do sistema elétrico. Os métodos tradicionais de DGA (Análise de Gases Dissolvidos) são amplamente utilizados, mas possuem limitações na identificação precoce e na modelagem da evolução temporal das falhas.
+O pré-processamento separa os conjuntos de treino, validação e teste. O teste fica reservado para a avaliação final, e os parâmetros de normalização são ajustados com os dados de treino.
 
-Este projeto propõe uma arquitetura de aprendizado de máquina em duas etapas:
-1. **Previsão Temporal (LSTM):** Uma rede neural recorrente prevê a evolução das concentrações de gases combustíveis (H2, CO, C2H4, C2H2) no futuro, analisando o histórico temporal de degradação.
-2. **Diagnóstico (IGA-XGBoost):** Um classificador otimizado por Algoritmo Genético Imune recebe as previsões temporais, combinadas com conhecimento físico (Razões da IEC e métodos clássicos), para diagnosticar precocemente e com alta acurácia o tipo de falha que ocorrerá.
+## Estrutura
 
----
+- `data/external/` contém as bases originais.
+- `data/processed/` contém os conjuntos processados, os modelos treinados e os parâmetros de normalização.
+- `src/` contém o pré-processamento, a engenharia de atributos, o treinamento e a avaliação.
+- `reports/` contém as métricas e figuras dos experimentos.
 
-##  Estrutura do Repositório
+## Instalação e execução
 
-O projeto foi estruturado da seguinte forma:
+Na raiz do repositório, crie e ative um ambiente virtual com Python 3.11.
 
-- `data/`: Datasets originais e processados. Consulte o arquivo `data/README.md` para o rigor metodológico de escolha de cada base.
-- `notebooks/`: Análises exploratórias e documentação interativa em Jupyter.
-- `src/`: Código-fonte modular da aplicação.
-  - `preprocessing/`: Pipelines de limpeza, normalização e extração de janelas deslizantes temporais.
-  - `lstm/`: Arquitetura, treinamento de multi-horizontes e *early stopping* da rede LSTM.
-  - `iga_xgboost/`: Implementação do Algoritmo Genético acoplado ao classificador XGBoost.
-  - `evaluation/`: Protocolos rigorosos de métricas de desempenho e validação.
-- `reports/`: Relatórios gerados, figuras, gráficos de resultados e protocolos acadêmicos (veja `validation_checklist.md`).
-- `tests/`: Scripts de testes automatizados de integridade dos dados e das funções.
+- No PowerShell, execute `py -3.11 -m venv .venv` e depois `.\.venv\Scripts\Activate.ps1`.
+- No Linux e no macOS, execute `python3.11 -m venv .venv` e depois `source .venv/bin/activate`.
 
----
+Instale as dependências e execute as etapas na ordem do projeto.
 
-## Bases de Dados
-
-Foram utilizadas duas bases de dados reais:
-1. **Base Temporal (Katser et al., 2022):** 3.000 séries temporais (medidas a cada 12h) usadas exclusivamente para ensinar a LSTM a prever a curva futura dos gases.
-2. **Base Diagnóstica (IEC 60599 / China):** 2.321 amostras estáticas cobrindo perfeitamente as 7 classes padronizadas de falhas térmicas e elétricas, usadas para treinar o classificador XGBoost.
-
-> **Documentação de Dados:** O processo completo de busca, validação contra vazamento de dados, deduplicação e análise exploratória de ambas as bases está registrado em [`data/README.md`](data/README.md).
-
----
-
-## Instalação e Reprodução
-
-Para reproduzir os treinamentos e avaliações, configure seu ambiente virtual Python e instale as dependências:
-
-```bash
-# 1. Criar o ambiente virtual
-python -m venv .venv
-
-# 2. Ativar o ambiente virtual
-# No Windows (PowerShell):
-.\.venv\Scripts\activate
-# No Linux/macOS:
-source .venv/bin/activate
-
-# 3. Instalar pacotes necessários
-pip install -r requirements.txt
+```sh
+python -m pip install -r requirements.txt
+python -m src.preprocessing.run_preprocessing
+python -m src.lstm.run_lstm --normalizar
+python -m src.feature_engineering.run_feature_engineering
+python -m src.iga_xgboost.run_iga_xgboost
 ```
 
-*(O código foi construído com a variável `RANDOM_SEED = 42` globalizada no arquivo `src/config.py`, garantindo total reprodutibilidade dos resultados e métricas em qualquer ambiente de execução).*
+A avaliação da LSTM em múltiplos horizontes é opcional.
+
+```sh
+python -m src.lstm.multi_horizon_eval --normalizar
+```

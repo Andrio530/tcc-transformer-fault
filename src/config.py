@@ -61,7 +61,7 @@ TH_FEATURES = [
 # ---------------------------------------------------------------------------
 CLASSES_FALHA = ["Normal", "PD", "D1", "D2", "T1", "T2", "T3"]
 
-# Mapeamento dos rótulos originais em chinês (dataset compilado, ver data/README.md)
+# Mapeamento dos rótulos originais em chinês na base compilada de DGA
 MAPA_ROTULOS_ZH = {
     "正常": "Normal",
     "局部放电": "PD",   # descarga parcial
@@ -111,7 +111,7 @@ LSTM_LEARNING_RATE = 0.001 # Learning rate do Adam
 LSTM_PATIENCE = 15         # Early stopping: épocas sem melhoria no val_loss
 LSTM_MIN_DELTA = 1e-6      # Melhoria mínima para resetar o patience
 
-# Seeds para avaliação com múltiplas execuções (item 2 do validation_checklist.md)
+# Seeds para avaliação com múltiplas execuções
 SEEDS_AVALIACAO = [42, 123, 456, 789, 2024]
 
 # ---------------------------------------------------------------------------

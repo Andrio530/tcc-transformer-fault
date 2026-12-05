@@ -8,9 +8,8 @@ Fluxo principal:
      seeds diferentes e avalia no TESTE OFICIAL (900 séries).
   3. treinar_modelo() — função base usada pelos dois acima.
 
-Regra de ouro (validation_checklist.md):
-  - O conjunto de TESTE nunca é usado para selecionar w nem hiperparâmetros.
-  - O SCALER (se usado) é sempre fitado apenas nos dados de TREINO.
+O conjunto de teste fica reservado para a avaliação final. Quando usado,
+o scaler é ajustado apenas com os dados de treino.
 """
 
 import json
@@ -210,8 +209,7 @@ def avaliar_com_multiplas_seeds(
 ) -> dict:
     """Treina o modelo final `len(seeds)` vezes e avalia no TESTE OFICIAL.
 
-    Reporta média ± desvio padrão de MAE e RMSE por gás e agregado,
-    conforme exigido pelo item 2 do validation_checklist.md.
+    Reporta média ± desvio padrão de MAE e RMSE por gás e agregado.
 
     Parameters
     ----------

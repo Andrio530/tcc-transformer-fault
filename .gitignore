@@ -16,16 +16,7 @@ data/raw/*
 .vscode/
 *.swp
 
-# Arquivos de planejamento e logs da IA
-*implementation_plan*.md
-execution_guide*.md
-walkthrough*.md
-HANDOFF_PROMPT.md
-analise_resultados*.md
-analysis*.md
-reports/resumo_reuniao_orientadora.md
-wu_*.txt
-plano_*.md
-auditoria_fase5_plano.md
-analise_fase5_resultados.md
-analise_critica_features.md
+# Documentação e anexos
+*.md
+!/README.md
+*.pdf
